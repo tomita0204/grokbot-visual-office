@@ -1,0 +1,16 @@
+案件1004 QA F-1〜F-7 再実装 開発時検証（2026-11-10）
+
+対象: 合成データ・モックおよび読み取り専用 GET。画面実測は実施していない。
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -v: 20件、終了コード 0
+node tests/unit/test_chat_diff.js: 合成 DOM による ID 維持、上端維持、過去取得、末尾追従、入力中の取得停止、100件上限、下書き復帰、模擬送信、終了コード 0
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/integration -v: 再実行23件、終了コード 0（送信はモック）
+OFFICE_CONTRACT_LIVE=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/contract -v: 3件、終了コード 0（GET と読み取り専用台帳。状態書き込みをモック）
+npm run check: 終了コード 0
+node tests/unit/test_i18n.js: 終了コード 0
+node tests/security/test_escaping.js: 終了コード 0
+git diff --check: 終了コード 0
+
+結合テスト初回は test_done_result_and_backlog_state_mapping が working と done の不一致で終了コード 1。フィクスチャは現在秒に固定の小数秒 .123 を設定するため実行タイミングによって未来時刻となり得る。ソースを変更せず再実行した結果は上記のとおり成功。発生時刻の小数秒は記録していないため原因は推定。
+
+未確認: 実画面、390×844 と 844×390 の寸法・タップ・表示、セーフエリア、ソフトキーボード、実ブラウザのスクロールと MutationObserver。Local VM および独立 QA に委ねる。
+実ボット送信、production 変更、本番台帳書き込み、承認操作は行っていない。
