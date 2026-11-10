@@ -24,34 +24,43 @@
     $('hint').textContent = 'ドラッグで移動 · タップで詳細';
     document.documentElement.lang = 'ja';
   };
-  UI.renderTop = function (data, summary) {
-    $('title').textContent = '坂道ワークス';
-    var count = {working:0,waiting_approval:0,stuck:0,idle:0,offline:0,done:0};
-    (data.agents || []).forEach(function (a) { if (a.status in count) count[a.status]++; });
-    var chips = [['working','作業'],['stuck','停止'],['idle','休憩'],['offline','オフライン'],['done','完了']];
-    $('counts').innerHTML = chips.map(function (item) { return '<span class="chip">' + item[1] + ' <b>' + count[item[0]] + '</b></span>'; }).join('');
-    if (summary && summary.openApprovals) {
-      var button = document.createElement('button'); button.className = 'chip'; button.textContent = '承認待ち ' + summary.openApprovals;
-      button.onclick = function () { UI.state.sel = {type:'approvals'}; UI.state.tab = 'conf'; $('panel').classList.add('open'); document.body.classList.add('panel-open'); UI.renderPanel(true); };
-      $('counts').append(button);
-    }
-    var usage = data.usage, usageButton = document.createElement('button'); usageButton.className = 'chip';
+  function usageLabel(data) {
+    var usage = data && data.usage;
     var usable = usage && usage.accountsOk && usage.accountsAt && Date.now() - Date.parse(usage.accountsAt) <= 1800000;
     var primary = usable && (usage.accounts || []).find(function (a) { return a.id === 'opencodeGo' && a.ok; });
     var parts = [];
     if (primary) [['fiveHour','5h'],['weekly','週']].forEach(function (x) { var v = primary[x[0]]; if (v && v.available && typeof v.usedPercent === 'number') parts.push(x[1] + ' ' + v.usedPercent + '%'); });
-    usageButton.textContent = usable ? '利用枠 ' + (parts.join(' / ') || '詳細') : '利用枠を取得できません';
-    usageButton.onclick = function () { UI.open({type:'usage'}); }; $('counts').append(usageButton);
+    return usable ? '利用枠 ' + (parts.join(' / ') || '詳細') : '利用枠を取得できません';
+  }
+  UI.renderTop = function (data, summary) {
+    $('title').textContent = '坂道ワークス';
+    var count = {working:0,waiting_approval:0,stuck:0,idle:0,offline:0,done:0};
+    (data.agents || []).forEach(function (a) { if (a.status in count) count[a.status]++; });
+    var chips = [['working','作業','▶'],['stuck','停止','◆'],['idle','休憩','☕'],['offline','オフライン','◼'],['done','完了','✓']];
+    var markup = chips.map(function (item) { return '<span class="chip c-' + item[0] + '" role="img" title="' + item[1] + '" aria-label="' + item[1] + ' ' + count[item[0]] + '"><span class="chip-icon" aria-hidden="true">' + item[2] + '</span><span class="chip-label">' + item[1] + '</span> <b>' + count[item[0]] + '</b></span>'; }).join('');
+    if (summary && summary.openApprovals) markup += '<button class="chip approvals" title="承認待ち" aria-label="承認待ち ' + esc(summary.openApprovals) + '"><span class="chip-icon" aria-hidden="true">!</span><span class="chip-label">承認待ち</span> <b>' + esc(summary.openApprovals) + '</b></button>';
+    var usageText = usageLabel(data);
+    markup += '<button class="chip usage">' + esc(usageText) + '</button>';
+    if ($('counts').dataset.markup !== markup) {
+      $('counts').innerHTML = markup; $('counts').dataset.markup = markup;
+      var approval = $('counts').querySelector('.approvals');
+      if (approval) approval.onclick = function () { if (UI.chat) UI.closeChat(); UI.state.sel = {type:'approvals'}; UI.state.tab = 'conf'; $('panel').classList.add('open'); document.body.classList.add('panel-open'); positionCamera(); UI.renderPanel(true); };
+      $('counts').querySelector('.usage').onclick = function () { UI.open({type:'usage'}); };
+    }
     UI.fresh(data);
   };
   UI.fresh = function (data) {
-    if (!data || !data.office || !data.office.updatedAt) { $('stamp').textContent = '状態を取得できませんでした'; return; }
+    var usage = $('counts').querySelector('.usage'), label = usageLabel(data); if (usage && usage.textContent !== label) usage.textContent = label;
+    if (!data || !data.office || !data.office.updatedAt) { $('stamp').classList.remove('stale'); $('stamp').textContent = '状態を取得できませんでした'; return; }
     var age = Math.max(0, Math.floor((Date.now() - Date.parse(data.office.updatedAt)) / 1000));
     var warn = Object.entries(data.office.sources || {}).filter(function (p) { return !p[1].ok; }).map(function (p) { return p[0] === 'ledger' ? '台帳の取得に失敗' : 'プラットフォームの取得に失敗'; });
-    $('stamp').textContent = (PO.app && PO.app.connectionError ? '接続できません · ' : '') + (age > (data.office.staleAfterSec || 180) ? 'データが古い · ' : '') + '更新 ' + Math.floor(age / 60) + '分前' + (warn.length ? ' · ' + warn.join(' · ') : '');
+    var stale = age > (data.office.staleAfterSec || 180); $('stamp').classList.toggle('stale', stale);
+    var updated = new Date(data.office.updatedAt).toLocaleTimeString('ja-JP', {timeZone:'Asia/Tokyo', hour:'2-digit', minute:'2-digit'});
+    $('stamp').textContent = (PO.app && PO.app.connectionError ? '接続できません · ' : '') + (stale ? 'データが古い（最終更新 ' + updated + '）' : '更新 ' + Math.floor(age / 60) + '分前') + (warn.length ? ' · ' + warn.join(' · ') : '');
   };
-  UI.open = function (sel) { UI.state.sel = sel; UI.state.tab = 'now'; $('panel').classList.add('open'); document.body.classList.add('panel-open'); UI.renderPanel(true); };
-  UI.close = function () { UI.state.sel = null; $('panel').classList.remove('open'); document.body.classList.remove('panel-open'); if (PO.app) PO.app.engine.select(null); };
+  function positionCamera() { var panel = $('panel'); document.documentElement.style.setProperty('--panel-visible-height', (panel.getBoundingClientRect().height + Math.max(0, parseFloat(panel.style.bottom) || 0)) + 'px'); }
+  UI.open = function (sel) { if (UI.chat) UI.closeChat(); UI.state.sel = sel; UI.state.tab = 'now'; $('panel').classList.add('open'); document.body.classList.add('panel-open'); positionCamera(); UI.renderPanel(true); };
+  UI.close = function () { if (UI.chat) UI.closeChat(); UI.state.sel = null; $('panel').classList.remove('open'); document.body.classList.remove('panel-open'); if (PO.app) PO.app.engine.select(null); };
   function row(key, html) { return {key:key, html:html}; }
   function setMarkup(node, html) { if (node.dataset.markup !== html) { node.innerHTML = html; node.dataset.markup = html; } }
   function updateRows(rows, reset) {
@@ -70,7 +79,7 @@
   }
   UI.renderPanel = function (reset) {
     var selected = UI.state.sel, data = PO.app && PO.app.data;
-    if (!selected || !data) return;
+    if (!selected || !data || UI.chat) return;
     var agent = selected.type === 'agent' ? data.agents.find(function (a) { return a.id === selected.id; }) : null;
     if (selected.type === 'agent' && !agent) { UI.close(); return; }
     var agents = agent ? [agent] : selected.type === 'desk' ? [] : data.agents;
@@ -122,13 +131,23 @@
   };
   function renderMessages() {
     var chat = UI.chat; if (!chat) return;
-    var box = $('chat-messages'); box.replaceChildren();
+    var box = $('chat-messages'), existing = new Map();
+    Array.from(box.children).forEach(function (node) { existing.set(node.dataset.key, node); });
+    var cursor = box.firstElementChild;
+    function place(node, key) { node.dataset.key = key; existing.delete(key); if (node !== cursor) box.insertBefore(node, cursor); else cursor = cursor.nextElementSibling; }
     var previousDay = '';
     chat.messages.forEach(function (m) {
       if (m.kind === 'activity') return;
       var at = new Date(m.at), day = isNaN(at) ? '' : at.toLocaleDateString('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'});
-      if (day && day !== previousDay) { var separator = document.createElement('div'); separator.className = 'message-day'; var today = new Date().toLocaleDateString('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'}); var yesterday = new Date(Date.now()-86400000).toLocaleDateString('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'}); separator.textContent = day === today ? '今日' : day === yesterday ? '昨日' : day; box.append(separator); previousDay = day; }
-      var node = document.createElement('div'); node.className = 'message' + (m.role === 'user' ? ' mine' : '');
+      if (day && day !== previousDay) {
+        var dayKey = 'day:' + m.id, separator = existing.get(dayKey) || document.createElement('div'); separator.className = 'message-day';
+        var today = new Date().toLocaleDateString('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'}); var yesterday = new Date(Date.now()-86400000).toLocaleDateString('ja-JP', {timeZone:'Asia/Tokyo', year:'numeric', month:'numeric', day:'numeric'});
+        if (!separator.textContent) separator.textContent = day === today ? '今日' : day === yesterday ? '昨日' : day;
+        place(separator, dayKey); previousDay = day;
+      }
+      var key = 'message:' + m.id, node = existing.get(key);
+      if (node) { place(node, key); return; }
+      node = document.createElement('div'); node.className = 'message' + (m.role === 'user' ? ' mine' : '');
       if (m.kind === 'text') {
         var heading = document.createElement('strong'); heading.textContent = m.role === 'user' ? 'あなた' : chat.name;
         var body = document.createElement('div'); body.textContent = m.text || '';
@@ -136,43 +155,48 @@
         var meta = document.createElement('small');
         var when = new Date(m.at); meta.textContent = (isNaN(when) ? '' : when.toLocaleString('ja-JP', {timeZone:'Asia/Tokyo', month:'numeric', day:'numeric', hour:'2-digit', minute:'2-digit'})) + (m.turnSucceeded === false ? ' · 応答に失敗' : ''); node.append(meta);
       } else { node.textContent = m.kind === 'digest' ? 'ツール実行の要約（アプリで開く）' : m.kind === 'options' ? 'カード（アプリで開く）' : 'この種類のメッセージはアプリで表示'; }
-      box.append(node);
+      place(node, key);
     });
-    if (!chat.messages.length && !chat.pending && !chat.loading) { var empty = document.createElement('div'); empty.className = 'emp'; empty.textContent = 'まだ会話がありません'; box.append(empty); }
-    if (chat.pending) { var pending = document.createElement('div'); pending.className = 'message mine'; pending.textContent = chat.pending.text + '\n' + chat.pending.status; box.append(pending); }
+    if (!chat.messages.length && !chat.pending && !chat.loading) { var empty = existing.get('empty') || document.createElement('div'); empty.className = 'emp'; empty.textContent = 'まだ会話がありません'; place(empty, 'empty'); }
+    if (chat.pending) { var pending = existing.get('pending') || document.createElement('div'); pending.className = 'message mine'; var pendingText = chat.pending.text + '\n' + chat.pending.status; if (pending.textContent !== pendingText) pending.textContent = pendingText; place(pending, 'pending'); }
+    existing.forEach(function (node) { node.remove(); });
     $('chat-more').hidden = !chat.hasMore || chat.messages.length >= 100;
     if (chat.messages.length >= 100) $('chat-note').innerHTML = 'これより前はアプリで見てください · ' + link(chat.bot);
   }
   async function history(older) {
-    var chat = UI.chat; if (!chat || chat.loading || document.hidden) return;
-    chat.loading = true; var before = older && chat.messages.length ? chat.messages[0].id : '';
-    var box = $('chat-messages'), oldHeight = box.scrollHeight, oldTop = box.scrollTop;
+    var chat = UI.chat; if (!chat || chat.loading || document.hidden || (chat.initialized && chat.draft && chat.draft.length)) return;
+    chat.loading = true; var generation = chat.generation || 0, draftAtRequest = chat.draft || ''; var before = older && chat.messages.length ? chat.messages[0].id : '';
+    var box = $('chat-messages');
     try {
       var q = new URLSearchParams({threadId:chat.thread, limit:'50'}); if (before) q.set('before', before);
       var resp = await fetch('/api/office/chat/' + encodeURIComponent(chat.bot) + '/messages?' + q, {cache:'no-store'});
       if (!resp.ok) throw new Error('history');
-      var data = await resp.json(); if (UI.chat !== chat) return;
+      var data = await resp.json(); if (UI.chat !== chat || (chat.generation || 0) !== generation || (chat.draft || '') !== draftAtRequest || (chat.initialized && chat.draft && chat.draft.length)) return;
+      var oldHeight = box.scrollHeight, oldTop = box.scrollTop, nearBottom = oldHeight - oldTop - box.clientHeight <= 40;
+      var anchors = !older && !nearBottom ? Array.from(box.children).filter(function (node) { return node.dataset.key && node.dataset.key.indexOf('message:') === 0; }).map(function (node) { return {node:node, top:node.getBoundingClientRect().top}; }) : [];
       var incoming = (Array.isArray(data.messages) ? data.messages : []).filter(function (m) { return m.kind !== 'activity'; });
       var initiallyLimited = incoming.length > 20;
-      var combined = older ? incoming.slice(-20).concat(chat.messages) : chat.messages.length > 20 ? chat.messages.concat(incoming) : incoming.slice(-20);
+      var combined = older ? incoming.slice(-20).concat(chat.messages) : chat.messages.concat(chat.initialized ? incoming : incoming.slice(-20));
       combined.sort(function (a, b) { var x = new Date(a.at).getTime(), y = new Date(b.at).getTime(); return isNaN(x) || isNaN(y) ? 0 : x - y; });
       var seen = new Set(); chat.messages = combined.filter(function (m) { if (!m.id || seen.has(m.id)) return false; seen.add(m.id); return true; }).slice(-100);
       if (older) chat.hasMore = !!data.hasMore || initiallyLimited; else if (chat.messages.length <= 20) chat.hasMore = !!data.hasMore || initiallyLimited; chat.loading = false; renderMessages();
-      if (older) box.scrollTop = oldTop + box.scrollHeight - oldHeight; else if (!before) box.scrollTop = box.scrollHeight;
-      $('chat-note').innerHTML = (!chat.hasMore ? '最初まで表示しました · ' : '') + link(chat.bot);
-    } catch (_) { if (UI.chat === chat) { var note = $('chat-note'); note.textContent = '履歴を取得できませんでした '; var retry = document.createElement('button'); retry.textContent = 'もう一度'; retry.onclick = function () { history(older); }; note.append(retry); } }
-    finally { chat.loading = false; }
+      if (older) box.scrollTop = oldTop + box.scrollHeight - oldHeight; else if (!chat.initialized || nearBottom) box.scrollTop = box.scrollHeight;
+      else { var anchor = anchors.find(function (entry) { return entry.node.parentNode === box; }); if (anchor) box.scrollTop = oldTop + anchor.node.getBoundingClientRect().top - anchor.top; }
+      chat.initialized = true;
+      $('chat-note').innerHTML = (chat.messages.length >= 100 ? 'これより前はアプリで見てください · ' : !chat.hasMore ? '最初まで表示しました · ' : '') + link(chat.bot);
+    } catch (_) { if (UI.chat === chat && (chat.generation || 0) === generation) { var note = $('chat-note'); note.textContent = '履歴を取得できませんでした '; var retry = document.createElement('button'); retry.textContent = 'もう一度'; retry.onclick = function () { history(older); }; note.append(retry); } }
+    finally { if ((chat.generation || 0) === generation) chat.loading = false; }
   }
   UI.openChat = function (bot, thread) {
     var agent = PO.app.data.agents.find(function (a) { return a.id === bot; }); if (!agent || !thread) return;
     UI.closeChat(); var key = bot + ':' + thread; UI.chat = UI.chats.get(key) || {bot:bot, thread:thread, name:agent.name, messages:[], hasMore:false, loading:false, pending:null, timer:null, draft:''}; UI.chats.set(key, UI.chat);
-    $('chat').hidden = false; $('chat-text').value = UI.chat.draft || ''; $('chat-note').textContent = '';
-    $('chat-head').innerHTML = '<strong>' + esc(agent.name) + 'とのチャット</strong><button aria-label="閉じる">✕</button>';
-    $('chat-head').querySelector('button').onclick = UI.closeChat;
+    $('chat').hidden = false; $('panel').classList.add('open', 'chat-open'); document.body.classList.add('panel-open'); positionCamera(); $('chat-text').value = UI.chat.draft || ''; $('chat-note').textContent = '';
+    $('chat-head').innerHTML = '<button class="chat-back">戻る</button><strong>' + esc(agent.name) + 'と話す<br><small>' + esc(t('st_' + agent.status)) + ' · ' + esc(agent.label || '') + '</small></strong><button class="chat-close" aria-label="閉じる">✕</button>';
+    $('chat-head').querySelector('.chat-back').onclick = UI.closeChat; $('chat-head').querySelector('.chat-close').onclick = UI.close;
     $('chat-send').disabled = !UI.config.chatEnabled || !UI.chat.draft.trim() || !!(UI.chat.sending || UI.chat.denied || UI.chat.cooldown); $('chat-send').textContent = UI.chat.pending && !UI.chat.sending ? 'もう一度送る' : '送信'; $('chat-more').hidden = true; $('chat-messages').replaceChildren(); renderMessages();
     history(false); UI.chat.timer = setInterval(function () { if (!document.hidden) history(false); }, 10000);
   };
-  UI.closeChat = function () { if (UI.chat) { clearInterval(UI.chat.timer); UI.chat.draft = $('chat-text').value; UI.chat.messages = []; UI.chat.hasMore = false; } UI.chat = null; $('chat').hidden = true; $('chat').style.bottom = ''; $('chat-messages').replaceChildren(); };
+  UI.closeChat = function () { if (UI.chat) { clearInterval(UI.chat.timer); UI.chat.draft = $('chat-text').value; UI.chat.messages = []; UI.chat.hasMore = false; UI.chat.initialized = false; UI.chat.generation = (UI.chat.generation || 0) + 1; UI.chat.loading = false; } UI.chat = null; $('chat').hidden = true; $('panel').classList.remove('chat-open'); $('panel').style.bottom = ''; document.documentElement.style.setProperty('--keyboard-inset', '0px'); positionCamera(); $('chat-messages').replaceChildren(); if (UI.state.sel) UI.renderPanel(true); };
   $('chat-more').onclick = function () { history(true); };
   function newSendId() {
     if (crypto.randomUUID) return crypto.randomUUID();
@@ -200,6 +224,6 @@
   };
   $('chat-text').addEventListener('input', function () { var chat = UI.chat; if (chat) { chat.draft = this.value; $('chat-send').disabled = !this.value.trim() || !UI.config.chatEnabled || !!(chat.sending || chat.denied || chat.cooldown); if (this.value.length > 1800) $('chat-note').textContent = '残り ' + (2000 - this.value.length) + ' 文字'; } });
   $('chat-text').addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey && !matchMedia('(pointer: coarse)').matches) { e.preventDefault(); $('chat-form').requestSubmit(); } });
-  if (window.visualViewport) { var adjustViewport = function () { var c = $('chat'); if (!c.hidden) c.style.bottom = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop) + 'px'; }; window.visualViewport.addEventListener('resize', adjustViewport); window.visualViewport.addEventListener('scroll', adjustViewport); }
+  if (window.visualViewport) { var adjustViewport = function () { var c = $('panel'); if (UI.chat && matchMedia('(max-width:720px), (max-height:500px)').matches) { var inset = Math.max(0, window.innerHeight - window.visualViewport.height - window.visualViewport.offsetTop); c.style.bottom = inset + 'px'; document.documentElement.style.setProperty('--keyboard-inset', inset + 'px'); document.documentElement.style.setProperty('--panel-visible-height', (c.getBoundingClientRect().height + inset) + 'px'); } }; window.visualViewport.addEventListener('resize', adjustViewport); window.visualViewport.addEventListener('scroll', adjustViewport); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { if (UI.chat) UI.closeChat(); else UI.close(); } });
 })(window.VisualOffice = window.VisualOffice || {});

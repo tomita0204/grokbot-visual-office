@@ -248,6 +248,13 @@
     var bw = dw / this.cam.P, bh = dh / this.cam.P, ctr = this.th._bossCenter || { x: this.W / 2, y: this.H / 2 };
     var fitsW = bw >= cw; this.cam.x = fitsW ? (this.W - bw) / 2 : ctr.x - bw / 2; this.cam.y = bh >= ch ? (this.H - bh) / 2 - 4 : ctr.y - bh / 2;
   };
+  E.fitMobile = function () {
+    var dw = this.cv.width, dh = this.cv.height;
+    this.cam.P = Math.min(dw / (this.W - 30), dh / (this.H - 40));
+    this._resizeBuf(); this._fitDone = true;
+    this.cam.x = (this.W - dw / this.cam.P) / 2;
+    this.cam.y = (this.H - dh / this.cam.P) / 2 - 4;
+  };
   E.zoomAt = function (dir, dx, dy) {
     var P0 = this.cam.P, minP = Math.max(1, Math.floor(this.dpr / 2)), P1 = Math.max(minP, Math.min(CFG.maxScale * this.dpr, P0 + dir));
     if (P1 === P0) return; var wx = this.cam.x + dx / P0, wy = this.cam.y + dy / P0;

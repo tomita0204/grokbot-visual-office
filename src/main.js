@@ -8,6 +8,20 @@
     var app = PO.app = {data:{office:{},agents:[],rooms:[]},summary:null,meeting:null,hash:null,connectionError:false};
     app.engine = new PO.Engine(document.getElementById('stage'), layout, theme, {onSelect:function (hit) { if (hit) PO.ui.open(hit); else PO.ui.close(); }});
     PO.ui.renderStatic();
+    var topSized = false;
+    function sizeTop() {
+      var cam = app.engine.cam, previous = topSized ? {x:cam.x, y:cam.y, P:cam.P} : null;
+      var height = document.getElementById('top').getBoundingClientRect().height;
+      document.documentElement.style.setProperty('--top-h', height + 'px');
+      app.engine.resize(true);
+      if (previous) { cam.x = previous.x; cam.y = previous.y; cam.P = previous.P; app.engine._resizeBuf(); app.engine._clamp(); }
+      topSized = true;
+    }
+    if (window.ResizeObserver) {
+      new ResizeObserver(sizeTop).observe(document.getElementById('top'));
+      new ResizeObserver(function () { var p = document.getElementById('panel'); document.documentElement.style.setProperty('--panel-visible-height', (p.getBoundingClientRect().height + Math.max(0, parseFloat(p.style.bottom) || 0)) + 'px'); }).observe(document.getElementById('panel'));
+    }
+    window.addEventListener('resize', sizeTop); window.addEventListener('orientationchange', sizeTop); sizeTop();
     try { PO.ui.config = await getJSON('/api/office/config'); } catch (_) { PO.ui.config = {}; }
     var running = false, lastRequest = 0;
     async function refresh() {
@@ -36,7 +50,7 @@
             try { localStorage.setItem('office.done', JSON.stringify(seen)); } catch (_) {}
           }
         } else { app.data.office = raw.office; app.data.usage = raw.usage; if (summaryChanged && PO.ui.state.sel && PO.ui.state.tab === 'conf') PO.ui.renderPanel(false); }
-        PO.ui.renderTop(app.data, app.summary);
+        if (changed || summaryChanged) PO.ui.renderTop(app.data, app.summary); else PO.ui.fresh(app.data);
       } catch (_) { app.connectionError = true; if (!app.hash) { document.getElementById('stage').style.visibility = 'hidden'; document.getElementById('stamp').textContent = '状態を取得できませんでした'; } else PO.ui.fresh(app.data); }
       finally { running = false; }
     }
@@ -66,8 +80,9 @@
         requestAnimationFrame(move);
       }; camera.append(button);
     });
-    document.querySelector('#top nav').append(camera); var about = document.createElement('button'); about.textContent = 'i'; about.setAttribute('aria-label', 'このアプリについて'); about.onclick = function () { PO.ui.open({type:'about'}); }; document.querySelector('#top nav').append(about);
-    if (matchMedia('(max-width:720px)').matches) camera.querySelector('button').click();
+    var all = document.createElement('button'); all.textContent = '全体'; all.onclick = function () { if (matchMedia('(max-width:720px), (max-height:500px)').matches) app.engine.fitMobile(); else app.engine.fit(); }; camera.append(all);
+    document.body.append(camera); var about = document.createElement('button'); about.textContent = 'i'; about.setAttribute('aria-label', 'このアプリについて'); about.onclick = function () { PO.ui.open({type:'about'}); }; document.querySelector('#top nav').append(about);
+    if (matchMedia('(max-width:720px), (max-height:500px)').matches) camera.querySelector('button').click();
     setTimeout(function () { document.getElementById('hint').classList.add('off'); }, 7000);
   }
   boot().catch(function () { document.getElementById('hint').textContent = '画面を読み込めませんでした'; });
