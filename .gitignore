@@ -15,3 +15,7 @@ node_modules/
 *.log
 .env
 .env.*
+
+# 実行時データと一時検証ファイル
+data/
+tmp/

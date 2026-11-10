@@ -1,0 +1,12 @@
+test_missing_database_is_not_created (test_ledger.LedgerTest.test_missing_database_is_not_created) ... ok
+test_select_open_and_latest_by_id (test_ledger.LedgerTest.test_select_open_and_latest_by_id) ... ok
+test_fixed_agents_and_atomic_write (test_state.StateTest.test_fixed_agents_and_atomic_write) ... ok
+test_hash_ignores_collection_times_but_not_content (test_state.StateTest.test_hash_ignores_collection_times_but_not_content) ... ok
+test_seats_follow_layout (test_state.StateTest.test_seats_follow_layout) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 0.071s
+
+OK
+
+終了コード: 0
