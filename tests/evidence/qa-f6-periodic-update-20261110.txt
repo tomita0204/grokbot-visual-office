@@ -1,0 +1,12 @@
+案件1004 F-6 定期取得の再修正 開発時検証
+
+node tests/unit/test_chat_diff.js: 終了コード 0。初回20件に対する50件再取得で古い30件を追加せず、合成 DOM の変更と scrollTop の書き込みがないことを確認。同時刻の新着、空履歴からの新着、過去取得、末尾追従、入力中、100件上限、下書き、模擬送信も確認。
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -q: 20件、終了コード 0
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/integration -v: 23件、終了コード 0
+OFFICE_CONTRACT_LIVE=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/contract -v: 3件、終了コード 0。実上流 GET と読み取り専用台帳、状態書き込みはモック。
+npm run check: 終了コード 0
+node tests/unit/test_i18n.js: 終了コード 0
+node tests/security/test_escaping.js: 終了コード 0
+git diff --check: 終了コード 0
+
+修正前の新規回帰テストは、履歴が20件から50件に増えたため終了コード 1。実画面は確認していない。実ボット送信、push、deploy、本番書き込みは行っていない。

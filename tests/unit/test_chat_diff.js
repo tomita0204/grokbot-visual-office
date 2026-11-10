@@ -2,19 +2,21 @@
 const assert = require('assert');
 const vm = require('vm');
 const fs = require('fs');
+let mutations = 0, scrollWrites = 0;
 class Element {
-  constructor() { this.children = []; this.dataset = {}; this.style = {}; this.value = ''; this.hidden = false; this.scrollTop = 0; this.clientHeight = 40; this._text = ''; this.events = {}; this.classList = {add(){}, remove(){}, toggle(){}}; }
-  set textContent(v) { this._text = v; } get textContent() { return this._text; }
-  set innerHTML(v) { this._html = v; } get innerHTML() { return this._html || ''; }
+  constructor() { this.children = []; this.dataset = {}; this.style = {}; this.value = ''; this.hidden = false; this._scrollTop = 0; this.clientHeight = 40; this._text = ''; this.events = {}; this.classList = {add(){}, remove(){}, toggle(){}}; }
+  set scrollTop(v) { scrollWrites++; this._scrollTop = v; } get scrollTop() { return this._scrollTop; }
+  set textContent(v) { mutations++; this._text = v; } get textContent() { return this._text; }
+  set innerHTML(v) { mutations++; this._html = v; } get innerHTML() { return this._html || ''; }
   get parentNode() { return this.parent || null; }
   getBoundingClientRect() { return {top:this.parent ? this.parent.children.indexOf(this) * 20 - this.parent.scrollTop : 0}; }
   get scrollHeight() { return this.children.length * 20; }
   get firstElementChild() { return this.children[0] || null; }
   get nextElementSibling() { if (!this.parent) return null; const a = this.parent.children; return a[a.indexOf(this) + 1] || null; }
   append(...nodes) { nodes.forEach(n => this.insertBefore(n, null)); }
-  insertBefore(n, before) { if (n.parent) n.remove(); const i = before ? this.children.indexOf(before) : this.children.length; this.children.splice(i < 0 ? this.children.length : i, 0, n); n.parent = this; }
-  remove() { if (this.parent) { const a = this.parent.children; a.splice(a.indexOf(this), 1); this.parent = null; } }
-  replaceChildren(...nodes) { this.children.forEach(n => {n.parent = null;}); this.children = []; this.append(...nodes); }
+  insertBefore(n, before) { mutations++; if (n.parent) n.remove(); const i = before ? this.children.indexOf(before) : this.children.length; this.children.splice(i < 0 ? this.children.length : i, 0, n); n.parent = this; }
+  remove() { mutations++; if (this.parent) { const a = this.parent.children; a.splice(a.indexOf(this), 1); this.parent = null; } }
+  replaceChildren(...nodes) { mutations++; this.children.forEach(n => {n.parent = null;}); this.children = []; this.append(...nodes); }
   querySelector() { return new Element(); } querySelectorAll() { return []; }
   addEventListener(name, fn) { this.events[name] = fn; }
 }
@@ -29,6 +31,25 @@ vm.runInNewContext(fs.readFileSync('src/ui.js', 'utf8'), context);
 const ui = context.window.VisualOffice.ui; ui.config = {chatEnabled:true};
 const flush = () => new Promise(resolve => setImmediate(resolve));
 (async () => {
+  const original = items;
+  items = Array.from({length:50}, (_, i) => ({id:'m' + String(i + 11).padStart(4,'0'), kind:'text', role:'assistant', text:'架空', at:new Date(Date.UTC(2026,10,10,12,i)).toISOString()}));
+  ui.openChat('bot', 'thread'); await flush();
+  const historyBox = get('chat-messages'); assert.strictEqual(ui.chat.messages.length, 20); assert.strictEqual(ui.chat.messages[0].id, 'm0041');
+  historyBox.scrollTop = 0; const beforeNodes = historyBox.children.slice(), beforeMutations = mutations, beforeScrollWrites = scrollWrites;
+  tick(); await flush();
+  assert.strictEqual(ui.chat.messages.length, 20); assert.strictEqual(ui.chat.messages[0].id, 'm0041');
+  assert.strictEqual(historyBox.scrollTop, 0); assert.strictEqual(scrollWrites, beforeScrollWrites); assert.strictEqual(mutations, beforeMutations); assert.deepStrictEqual(historyBox.children, beforeNodes);
+  items = items.concat({id:'m0061',kind:'text',role:'assistant',text:'同時刻の新着',at:items[49].at});
+  tick(); await flush();
+  assert.strictEqual(ui.chat.messages.length, 21); assert.strictEqual(ui.chat.messages[20].id, 'm0061'); assert.strictEqual(historyBox.scrollTop, 0);
+  assert(!historyBox.children.some(n => n.dataset.key === 'message:m0011'));
+  historyBox.scrollTop = historyBox.scrollHeight - historyBox.clientHeight; const bottomWrites = scrollWrites, bottomMutations = mutations;
+  tick(); await flush(); assert.strictEqual(scrollWrites, bottomWrites); assert.strictEqual(mutations, bottomMutations);
+  ui.closeChat(); items = [];
+  ui.openChat('bot', 'thread'); await flush(); assert.strictEqual(ui.chat.messages.length, 0);
+  items = Array.from({length:25}, (_, i) => ({id:'fresh'+i,kind:'text',role:'assistant',text:'新着',at:new Date(Date.UTC(2026,10,10,15,i)).toISOString()}));
+  tick(); await flush(); assert.strictEqual(ui.chat.messages.length, 25);
+  ui.closeChat(); items = original;
   ui.openChat('bot', 'thread'); await flush();
   const box = get('chat-messages'), first = box.children.find(n => n.dataset.key === 'message:0');
   assert(first); box.scrollTop = 0; tick(); await flush();
@@ -40,9 +61,9 @@ const flush = () => new Promise(resolve => setImmediate(resolve));
   tick(); await flush(); assert.strictEqual(box.scrollTop, box.scrollHeight); assert(box.children.some(n => n.dataset.key === 'message:new'));
   get('chat-text').value = '入力中'; get('chat-text').events.input.call(get('chat-text')); const before = calls; tick(); await flush(); assert.strictEqual(calls, before);
   get('chat-text').value = ''; get('chat-text').events.input.call(get('chat-text'));
-  items = Array.from({length:100}, (_, i) => ({id:'bulk'+i, kind:'text', role:'assistant', text:'架空', at:new Date(Date.UTC(2026,10,10,0,i)).toISOString()}));
+  items = Array.from({length:100}, (_, i) => ({id:'bulk'+i, kind:'text', role:'assistant', text:'架空', at:new Date(Date.UTC(2026,10,10,13,i)).toISOString()}));
   tick(); await flush(); box.scrollTop = 300;
-  items = items.concat({id:'bulk-new',kind:'text',role:'assistant',text:'新着',at:'2026-11-10T03:00:00Z'});
+  items = items.concat({id:'bulk-new',kind:'text',role:'assistant',text:'新着',at:'2026-11-10T16:00:00Z'});
   tick(); await flush(); assert.strictEqual(box.scrollTop, 280);
   get('chat-text').value = '保存下書き'; get('chat-text').events.input.call(get('chat-text')); ui.closeChat(); ui.openChat('bot','thread'); await flush();
   assert(box.children.some(n => n.dataset.key === 'message:bulk-new'));

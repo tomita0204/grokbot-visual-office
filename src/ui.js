@@ -174,11 +174,26 @@
       var data = await resp.json(); if (UI.chat !== chat || (chat.generation || 0) !== generation || (chat.draft || '') !== draftAtRequest || (chat.initialized && chat.draft && chat.draft.length)) return;
       var oldHeight = box.scrollHeight, oldTop = box.scrollTop, nearBottom = oldHeight - oldTop - box.clientHeight <= 40;
       var anchors = !older && !nearBottom ? Array.from(box.children).filter(function (node) { return node.dataset.key && node.dataset.key.indexOf('message:') === 0; }).map(function (node) { return {node:node, top:node.getBoundingClientRect().top}; }) : [];
-      var incoming = (Array.isArray(data.messages) ? data.messages : []).filter(function (m) { return m.kind !== 'activity'; });
+      function messageOrder(a, b) {
+        var x = Date.parse(a.at), y = Date.parse(b.at);
+        x = Number.isFinite(x) ? x : -Infinity; y = Number.isFinite(y) ? y : -Infinity;
+        if (x < y) return -1; if (x > y) return 1;
+        return String(a.id).localeCompare(String(b.id));
+      }
+      var incoming = (Array.isArray(data.messages) ? data.messages : []).filter(function (m) { return m && m.id && m.kind !== 'activity'; }).sort(messageOrder);
       var initiallyLimited = incoming.length > 20;
-      var combined = older ? incoming.slice(-20).concat(chat.messages) : chat.messages.concat(chat.initialized ? incoming : incoming.slice(-20));
-      combined.sort(function (a, b) { var x = new Date(a.at).getTime(), y = new Date(b.at).getTime(); return isNaN(x) || isNaN(y) ? 0 : x - y; });
-      var seen = new Set(); chat.messages = combined.filter(function (m) { if (!m.id || seen.has(m.id)) return false; seen.add(m.id); return true; }).slice(-100);
+      var combined;
+      if (older) combined = incoming.slice(-20).concat(chat.messages);
+      else if (!chat.initialized) combined = incoming.slice(-20);
+      else if (!chat.messages.length) { if (!incoming.length) return; combined = incoming; }
+      else {
+        var latest = chat.messages[chat.messages.length - 1], ids = new Set(chat.messages.map(function (m) { return m.id; }));
+        var additions = incoming.filter(function (m) { return !ids.has(m.id) && messageOrder(m, latest) > 0; });
+        if (!additions.length) return;
+        combined = chat.messages.concat(additions);
+      }
+      combined.sort(messageOrder);
+      var seen = new Set(); chat.messages = combined.filter(function (m) { if (seen.has(m.id)) return false; seen.add(m.id); return true; }).slice(-100);
       if (older) chat.hasMore = !!data.hasMore || initiallyLimited; else if (chat.messages.length <= 20) chat.hasMore = !!data.hasMore || initiallyLimited; chat.loading = false; renderMessages();
       if (older) box.scrollTop = oldTop + box.scrollHeight - oldHeight; else if (!chat.initialized || nearBottom) box.scrollTop = box.scrollHeight;
       else { var anchor = anchors.find(function (entry) { return entry.node.parentNode === box; }); if (anchor) box.scrollTop = oldTop + anchor.node.getBoundingClientRect().top - anchor.top; }
