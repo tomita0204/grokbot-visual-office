@@ -1,0 +1,10 @@
+{
+  "listen": {"host": "127.0.0.1", "port": 8804},
+  "upstream": {"baseUrl": "http://127.0.0.1:8802", "timeoutSec": 10},
+  "ledger": {"path": "/home/tomita0204/openmausbot/company/sakamichi-works/ledger/company.db", "timeoutSec": 2},
+  "state": {"path": "data/agents.json", "refreshSec": 60, "staleAfterSec": 180},
+  "public": {"origin": "", "basePath": "/", "appUrl": "", "roomDeepLink": false},
+  "display": {"agents": ["aya", "miku", "kyoko", "haruka", "yuki", "sakura", "yoko", "mausbot"], "showLangSwitch": false},
+  "limits": {"chatMaxChars": 2000, "chatPerMinute": 10, "historyPerMinute": 60, "bodyMaxBytes": 8192, "maxConnections": 64},
+  "timezone": "Asia/Tokyo"
+}

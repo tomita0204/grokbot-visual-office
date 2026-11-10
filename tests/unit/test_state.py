@@ -49,3 +49,17 @@ class StateTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class FixedMappingTest(unittest.TestCase):
+    def test_fixed_names_ids_colors_roles_and_seats(self):
+        expected = [
+            ('aya','あや','04d48c51-0568-4b62-8138-ff4a90ea6697','chief','#F2F2F2',1),
+            ('miku','みく','8683510a-3b6a-4689-8756-239bbe677b79','chief','#7CC7E8',2),
+            ('kyoko','きょうこ','7c22b734-c474-40bf-a8f9-0f351279fa92','chief','#F2F2F2',3),
+            ('haruka','はるか','87fba6f3-8c7c-4154-ba20-779c460c07b5','chief','#EE7800',4),
+            ('yuki','ゆうき','46058b23-4f01-4120-9afa-e0163fc85ec0','chief','#E60012',5),
+            ('sakura','さくら','a10ac7a2-bd35-41db-804e-189b3bd81c62','chief','#F19EC2',6),
+            ('yoko','ようこ','1b03fc6d-8c1f-4d00-b207-8163c488396e','chief','#FF0000',7),
+            ('mausbot','MausBot','ddc5df40-e543-4a41-919a-0bea98f42a8d','support','#8A94A6',8),
+        ]
+        self.assertEqual(list(FIXED),expected)

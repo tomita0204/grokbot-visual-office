@@ -64,42 +64,84 @@ def validate(state):
         _require(set(state) <= {'schemaVersion', 'office', 'usage', 'agents', 'rooms'}, 'top_fields')
         _require(state['schemaVersion'] == 2 and type(state['schemaVersion']) is int, 'version')
         office = state['office']
+        _require(set(office) == {'name','updatedAt','collectedAt','refreshSec','staleAfterSec','contentHash','sources'}, 'office_fields')
         _require(office['name'] == '坂道ワークス', 'office_name')
         _require(_iso(office['updatedAt']) and _iso(office['collectedAt']), 'office_time')
         _require(type(office['refreshSec']) is int and office['refreshSec'] >= 10 and type(office['staleAfterSec']) is int and office['staleAfterSec'] >= office['refreshSec'], 'refresh')
+        _require(set(office['sources']) == {'platform','ledger'}, 'source_names')
         for key in ('platform', 'ledger'):
             source = office['sources'][key]
+            _require(set(source) == {'ok','at','error'}, 'source_fields')
             _require(type(source['ok']) is bool and (source['at'] is None or _iso(source['at'])) and (source['error'] is None or isinstance(source['error'], str)), 'source')
+            _require(not source['ok'] or source['at'] is not None and source['error'] is None, 'source_success')
         _require(isinstance(office['contentHash'], str) and bool(HASH.fullmatch(office['contentHash'])) and office['contentHash'] == content_hash(state), 'hash')
         agents = state['agents']
         _require(isinstance(agents, list) and len(agents) == len(FIXED), 'agents_count')
         for agent, (_, name, bot_id, role, color, seat) in zip(agents, FIXED):
+            _require(set(agent) <= {'id','name','role','kind','color','seat','status','label','currentTask','caseId','mainThreadId','activity','waitingForTeammates','unread','threads','tasks'}, 'agent_fields')
             _require((agent['id'], agent['name'], agent['role'], agent['kind'], agent['color'], agent['seat']) == (bot_id, name, role, 'human', color, seat), 'fixed_agent')
+            _require(type(agent['seat']) is int and all(k not in agent or isinstance(agent[k], str) for k in ('currentTask','caseId')), 'agent_types')
             _require(agent['status'] in STATUSES and ('label' not in agent or agent['label'] in LABELS), 'agent_status')
             _require(_uuid(agent['mainThreadId']), 'main_thread')
+            _require('activity' not in agent or agent['activity'] in ('idle','working','command','fetch','web'), 'activity')
+            _require(all(k not in agent or type(agent[k]) is bool for k in ('waitingForTeammates','unread')), 'agent_flags')
             threads = agent.get('threads', [])
             tasks = agent.get('tasks', [])
             _require(isinstance(threads, list) and len(threads) <= 3 and isinstance(tasks, list) and len(tasks) <= 5, 'item_count')
             for thread in threads:
+                _require(set(thread) <= {'id','title','state','busy','unread','updatedAt'}, 'thread_fields')
+                _require('unread' not in thread or type(thread['unread']) is bool, 'thread_unread')
                 _require(_uuid(thread['id']) and isinstance(thread['title'], str) and thread['state'] in ('running','waiting','idle','error','cancelled') and type(thread['busy']) is bool and _iso(thread['updatedAt']), 'thread')
             confirms = 0
             for task in tasks:
+                _require(set(task) <= {'id','title','status','stage','label','source','dueAt','updatedAt','confirms'}, 'task_fields')
                 _require(isinstance(task['id'], str) and isinstance(task['title'], str) and task['status'] in ('running','done','queued','stuck','cancelled') and task['source'] == 'ledger' and ('label' not in task or task['label'] in LABELS), 'task')
+                _require('stage' not in task or isinstance(task['stage'], str), 'task_stage')
                 for field in ('dueAt', 'updatedAt'):
                     _require(field not in task or _iso(task[field]), 'task_time')
+                _require(isinstance(task.get('confirms', []), list), 'confirms')
                 for confirm in task.get('confirms', []):
+                    _require(set(confirm) <= {'approvalId','caseId','question','requestedAt','requestedBy'}, 'confirm_fields')
                     _require(type(confirm['approvalId']) is int and isinstance(confirm['caseId'], str) and isinstance(confirm['question'], str) and _iso(confirm['requestedAt']), 'confirm')
+                    _require('requestedBy' not in confirm or isinstance(confirm['requestedBy'], str), 'confirm_requester')
                     confirms += 1
             _require(agent['status'] != 'waiting_approval' or confirms > 0, 'waiting_approval')
             _require(agent['status'] != 'done' or any(t.get('label') == '案件完了' for t in tasks), 'done')
             _require(agent['status'] != 'offline' or not any(k in agent for k in ('currentTask','caseId','threads','tasks')), 'offline')
+        _require(isinstance(state.get('rooms', []), list), 'rooms')
         for room in state.get('rooms', []):
+            _require(set(room) <= {'id','name','threadId','memberIds'}, 'room_fields')
+            _require('memberIds' not in room or isinstance(room['memberIds'], list) and all(isinstance(v, str) for v in room['memberIds']), 'room_members')
             _require(all(isinstance(room[k], str) for k in ('id','name','threadId')), 'room')
         if 'usage' in state:
             usage = state['usage']
+            _require(set(usage) <= {'measuredAt','accountsAt','accountsOk','accountsError','accounts','tokensAt','tokensOk','tokensError','tokens','money'}, 'usage_fields')
+            for key in ('measuredAt','accountsAt','tokensAt'):
+                _require(key not in usage or _iso(usage[key]), 'usage_time')
             _require(type(usage['accountsOk']) is bool and type(usage['tokensOk']) is bool and isinstance(usage.get('accounts', []), list) and usage['money']['costUsd'] is None, 'usage')
+            _require(usage['money'] == {'costUsd':None, 'currency':None, 'note':'エンジンが金額を返さない'}, 'money')
+            for field in ('accountsError','tokensError'):
+                _require(field not in usage or usage[field] is None or isinstance(usage[field], str), 'usage_error')
+            for account in usage.get('accounts', []):
+                _require(set(account) <= {'id','name','plan','ok','error','fiveHour','weekly','monthly'}, 'account_fields')
+                _require(isinstance(account['id'], str) and isinstance(account['name'], str) and type(account['ok']) is bool, 'account')
+                _require(account.get('plan') is None or isinstance(account['plan'], str), 'account_plan')
+                _require(account.get('error') is None or isinstance(account['error'], str), 'account_error')
+                for key in ('fiveHour','weekly','monthly'):
+                    period = account.get(key)
+                    if period is None: continue
+                    _require(set(period) <= {'available','usedPercent','remainingPercent','resetsAt'} and type(period['available']) is bool, 'account_period')
+                    for percent in ('usedPercent','remainingPercent'):
+                        value = period.get(percent)
+                        _require(value is None or (type(value) is int and 0 <= value <= 100), 'account_percent')
+                    _require(period.get('resetsAt') is None or _iso(period['resetsAt']), 'account_reset')
             if 'tokens' in usage:
-                _require(all(type(v) in (int, float) and v >= 0 for v in usage['tokens']['total'].values()), 'tokens')
+                _require(bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}', usage['tokens']['from'])) and bool(re.fullmatch(r'\d{4}-\d{2}-\d{2}', usage['tokens']['to'])), 'token_dates')
+                _require(all(key in usage['tokens']['total'] and type(usage['tokens']['total'][key]) in (int, float) and usage['tokens']['total'][key] >= 0 for key in ('turns','input','output','cachedInput')), 'tokens')
+                by_agent = usage['tokens'].get('byAgent', [])
+                _require(isinstance(by_agent, list), 'tokens_agents')
+                for row in by_agent:
+                    _require(row['agentId'] in {x[2] for x in FIXED} and all(key in row and type(row[key]) in (int,float) and row[key] >= 0 for key in ('turns','input','output','cachedInput')), 'tokens_agent')
         json.dumps(state, ensure_ascii=False, allow_nan=False)
     except (KeyError, TypeError, AttributeError, OverflowError) as exc:
         raise ValueError('schema_invalid:structure') from exc

@@ -37,3 +37,12 @@ class LedgerTest(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+class LedgerTimeTest(unittest.TestCase):
+    def test_utc_seconds_and_fractions(self):
+        from server.ledger import normalize_ledger_time, parse_ledger_time
+        self.assertEqual(normalize_ledger_time('2026-11-10T11:42:11Z'), '2026-11-10T11:42:11Z')
+        self.assertEqual(normalize_ledger_time('2026-11-10T11:42:11.640Z'), '2026-11-10T11:42:11Z')
+        for invalid in ('2026-11-10 11:42:11', '2026-11-10T11:42:11+09:00', '2026-02-30T00:00:00Z', '', None):
+            self.assertIsNone(parse_ledger_time(invalid))
+            self.assertIsNone(normalize_ledger_time(invalid))
