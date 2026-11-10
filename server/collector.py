@@ -214,44 +214,57 @@ class Collector:
                 if case['status'] == 'Done' and (not changed or now - changed > timedelta(days=7)): continue
                 if event_owner(case, results) == name: cases.append(case)
             cases.sort(key=lambda c: parse_ledger_time(c['updated_at']) or datetime.min.replace(tzinfo=timezone.utc), reverse=True)
-            done_seen = 0; selected = []
-            for c in cases:
-                if c['status'] == 'Done':
-                    done_seen += 1
-                    if done_seen > 3: continue
-                selected.append(c)
-                if len(selected) == 5: break
-            # 上限と優先状態を同時に満たせない場合、古い状態を誤って新しい状態として出さない。
             def important(c):
                 if c['status'] == 'Blocked': return 0
                 if any(a['case_id'] == c['id'] for a in led['approvals']): return 1
                 changed = parse_ledger_time(c['updated_at'])
                 if c['status'] == 'Done' and changed and 0 <= (now - changed).total_seconds() <= 1800: return 2
                 return 3
-            highest = min((important(c) for c in cases), default=3)
-            if highest < 3 and not any(important(c) == highest for c in selected):
-                logging.warning('schema_invalid:priority_case_outside_limit')
-                return False
-            tasks = [make_task(c, led['approvals'], latest.get(c['id'], {}), now, bot) for c in selected]
-            if self.ledger is None and old: tasks = copy.deepcopy(old.get('tasks', []))
+            # 状態は全件から判定し、表示枠には優先度と更新順で案件を選ぶ。
+            all_tasks = [make_task(c, led['approvals'], latest.get(c['id'], {}), now, bot) for c in cases]
+            selected = []
+            done_seen = 0
+            for c in sorted(cases, key=important):
+                if c['status'] == 'Done':
+                    if done_seen >= 3: continue
+                    done_seen += 1
+                selected.append(c)
+                if len(selected) == 5: break
+            selected_ids = {c['id'] for c in selected}
+            tasks = [task for case, task in zip(cases, all_tasks) if case['id'] in selected_ids]
+            if self.ledger is None and old:
+                all_tasks = tasks = copy.deepcopy(old.get('tasks', []))
             agent['tasks'] = tasks
-            blocked = next((t for t in tasks if t.get('label') == '停止中'), None)
-            approval = next((t for t in tasks if t.get('confirms')), None)
-            recent_done = next((t for t in tasks if t['status'] == 'done' and t.get('updatedAt') and 0 <= (now - parse_ledger_time(t['updatedAt'])).total_seconds() <= 1800), None)
-            active = next((t for t in tasks if t['status'] != 'done'), None)
+            blocked = next((t for t in all_tasks if t.get('label') == '停止中'), None)
+            approval = next((t for t in all_tasks if t.get('confirms')), None)
+            if self.ledger is None and old:
+                recent_done = next((t for t in all_tasks if t['status'] == 'done' and t.get('updatedAt') and 0 <= (now - parse_ledger_time(t['updatedAt'])).total_seconds() <= 1800), None)
+            else:
+                recent_done = next((task for case, task in zip(cases, all_tasks)
+                                    if case['status'] == 'Done'
+                                    and (changed := parse_ledger_time(case['updated_at'])) is not None
+                                    and 0 <= (now - changed).total_seconds() <= 1800), None)
+            active = next((t for t in all_tasks if t['status'] != 'done'), None)
+            running = any(t['status'] == 'running' for t in all_tasks)
+            recently_assigned = any(
+                c['status'] == 'Assigned' and (changed := parse_ledger_time(c['updated_at'])) is not None
+                and 0 <= (now - changed).total_seconds() < 1800 for c in cases
+            ) if self.ledger is not None else any(t.get('label') == '着手確認中' for t in all_tasks)
+            stale = any(t.get('label') == '停滞中' for t in all_tasks)
             primary = blocked or approval or recent_done or active
             if blocked: agent.update(status='stuck', label='停止中')
             elif approval: agent.update(status='waiting_approval', label='承認待ち')
             elif recent_done: agent.update(status='done', label='案件完了')
-            elif bot.get('busy') or bot.get('activity') in ('working','command','fetch','web') or (active and active['status'] == 'running') or (active and active.get('label') == '着手確認中'):
+            elif bot.get('busy') or bot.get('activity') in ('working','command','fetch','web') or running or recently_assigned:
                 agent['status'] = 'working'
-                if active and active.get('label'): agent['label'] = active['label']
+                if not running and recently_assigned and not (bot.get('busy') or bot.get('activity') in ('working','command','fetch','web')): agent['label'] = '着手確認中'
+                elif active and active.get('label'): agent['label'] = active['label']
                 elif bot.get('waitingForTeammates'): agent['label'] = '引き継ぎ中'
-            elif active and active.get('label') == '停滞中': agent.update(status='stuck', label='停滞中')
+            elif stale: agent.update(status='stuck', label='停滞中')
             elif bot.get('waitingForTeammates'): agent['label'] = '引き継ぎ中'
             if primary:
                 agent['caseId'] = primary['id']
-                agent['currentTask'] = next((t['title'] for t in threads if t['state'] == 'running'), primary['title'])
+                agent['currentTask'] = primary['title']
             elif threads and (bot.get('busy') or bot.get('waitingForTeammates')): agent['currentTask'] = next((t['title'] for t in threads if t['state'] == 'running'), threads[0]['title'])
             if freeze_status:
                 agent['status'] = old['status']

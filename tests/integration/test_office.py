@@ -22,6 +22,7 @@ class Upstream(BaseHTTPRequestHandler):
     missing = set()
     fail_plan = False
     invalid_main = False
+    busy_names = set()
     def log_message(self, *args): pass
     def do_GET(self):
         type(self).requests.append(('GET', self.path))
@@ -29,7 +30,7 @@ class Upstream(BaseHTTPRequestHandler):
         stamp = int(datetime.now(timezone.utc).timestamp() * 1000)
         if path == '/api/bots':
             if self.fail_bots: return self.reply(500, {})
-            bots = [{'id':x[2], 'mainThreadId':('invalid' if self.invalid_main and x[0] == 'aya' else str(uuid.uuid5(uuid.NAMESPACE_DNS,x[0]))), 'busy':False, 'activity':'idle', 'waitingForTeammates':False, 'tasks':[{'threadId':str(uuid.uuid5(uuid.NAMESPACE_DNS,x[0])), 'title':'テストスレッド', 'busy':False,'updatedAt':stamp}]} for x in FIXED if x[2] not in self.missing]
+            bots = [{'id':x[2], 'mainThreadId':('invalid' if self.invalid_main and x[0] == 'aya' else str(uuid.uuid5(uuid.NAMESPACE_DNS,x[0]))), 'busy':x[0] in self.busy_names, 'activity':'idle', 'waitingForTeammates':False, 'tasks':[{'threadId':str(uuid.uuid5(uuid.NAMESPACE_DNS,x[0])), 'title':'テストスレッド', 'busy':x[0] in self.busy_names,'updatedAt':stamp}]} for x in FIXED if x[2] not in self.missing]
             return self.reply(200, {'bots':bots,'groups':[]})
         if path == '/api/usage': return self.reply(200, {'total':{'turns':0,'input':0,'output':0,'cachedInput':0}, 'groups':[]})
         if path == '/api/plan-usage' and self.fail_plan: return self.reply(500, {})
@@ -333,7 +334,7 @@ class OfficeTest(unittest.TestCase):
             try: proc.wait(timeout=5)
             except subprocess.TimeoutExpired: proc.kill(); proc.wait(timeout=5)
 
-    def test_priority_outside_five_keeps_last_valid_file(self):
+    def test_priority_outside_five_updates_state_and_includes_case(self):
         from datetime import timedelta
         self.assertTrue(self.collector.cycle())
         before=self.collector.path.read_bytes()
@@ -343,8 +344,99 @@ class OfficeTest(unittest.TestCase):
                 changed=(now-timedelta(minutes=case_id)).strftime('%Y-%m-%dT%H:%M:%SZ')
                 status='Blocked' if case_id == 6 else 'InProgress'
                 db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(case_id,'架空案件',status,'development','担当',None,None,changed))
+        Upstream.busy_names = {'yuki'}
         try:
-            self.assertFalse(self.collector.cycle())
-            self.assertEqual(self.collector.path.read_bytes(),before)
+            self.assertTrue(self.collector.cycle())
+            self.assertNotEqual(self.collector.path.read_bytes(),before)
+            agent=self.collector.state['agents'][4]
+            self.assertEqual(agent['status'],'stuck')
+            self.assertEqual(agent['caseId'],'6')
+            self.assertEqual(agent['currentTask'],'架空案件')
+            self.assertEqual(len(agent['tasks']),5)
+            self.assertIn('6',[task['id'] for task in agent['tasks']])
         finally:
+            Upstream.busy_names = set()
             with sqlite3.connect(self.db) as db: db.execute('DELETE FROM cases')
+
+    def test_more_than_five_priority_cases_use_priority_and_recency(self):
+        from datetime import timedelta
+        now=datetime.now(timezone.utc)
+        with sqlite3.connect(self.db) as db:
+            for case_id in range(1,9):
+                changed=(now-timedelta(minutes=case_id)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                status='Blocked' if case_id in (6,8) else 'Done' if case_id in (1,2,3,4) else 'InProgress'
+                stage='closed' if status == 'Done' else 'development'
+                db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(case_id,'架空案件'+str(case_id),status,stage,'担当',None,None,changed))
+                if status == 'Done':
+                    db.execute('INSERT INTO case_events VALUES (?,?,?,?,?)',(case_id,case_id,'RESULT','ゆうき@開発',changed))
+                if case_id in (5,7):
+                    db.execute('INSERT INTO approvals VALUES (?,?,?,?,?,?)',(case_id,case_id,'架空質問','担当',changed,'open'))
+        try:
+            self.assertTrue(self.collector.cycle())
+            agent=self.collector.state['agents'][4]
+            self.assertEqual(agent['status'],'stuck')
+            self.assertEqual(agent['caseId'],'6')
+            self.assertEqual([task['id'] for task in agent['tasks']],['1','5','6','7','8'])
+            self.assertEqual(sum(task['status'] == 'done' for task in agent['tasks']),1)
+            self.assertEqual({task['id'] for task in agent['tasks'] if task.get('confirms')},{'5','7'})
+        finally:
+            with sqlite3.connect(self.db) as db:
+                db.execute('DELETE FROM approvals'); db.execute('DELETE FROM case_events'); db.execute('DELETE FROM cases')
+
+    def test_approval_and_done_outside_top_five_are_included(self):
+        from datetime import timedelta
+        now=datetime.now(timezone.utc)
+        for priority in ('approval','done'):
+            with self.subTest(priority=priority):
+                with sqlite3.connect(self.db) as db:
+                    for case_id in range(1,7):
+                        changed=(now-timedelta(minutes=case_id)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                        is_done=case_id == 6 and priority == 'done'
+                        db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(case_id,'架空案件'+str(case_id),'Done' if is_done else 'InProgress','closed' if is_done else 'development','担当',None,None,changed))
+                        if is_done: db.execute('INSERT INTO case_events VALUES (?,?,?,?,?)',(case_id,case_id,'RESULT','ゆうき@開発',changed))
+                        if case_id == 6 and priority == 'approval': db.execute('INSERT INTO approvals VALUES (?,?,?,?,?,?)',(1,6,'架空質問','担当',changed,'open'))
+                try:
+                    self.assertTrue(self.collector.cycle())
+                    agent=self.collector.state['agents'][4]
+                    self.assertEqual(agent['status'],'done' if priority == 'done' else 'waiting_approval')
+                    self.assertEqual(agent['caseId'],'6')
+                    task=next(task for task in agent['tasks'] if task['id'] == '6')
+                    if priority == 'done': self.assertEqual(task['status'],'done')
+                    else: self.assertEqual(task['confirms'][0]['question'],'架空質問')
+                finally:
+                    with sqlite3.connect(self.db) as db:
+                        db.execute('DELETE FROM approvals'); db.execute('DELETE FROM case_events'); db.execute('DELETE FROM cases')
+
+    def test_done_priority_respects_three_case_cap(self):
+        from datetime import timedelta
+        now=datetime.now(timezone.utc)
+        with sqlite3.connect(self.db) as db:
+            for case_id in range(1,9):
+                changed=(now-timedelta(minutes=case_id)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                done=case_id <= 6
+                db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(case_id,'架空案件'+str(case_id),'Done' if done else 'InProgress','closed' if done else 'development','担当',None,None,changed))
+                if done: db.execute('INSERT INTO case_events VALUES (?,?,?,?,?)',(case_id,case_id,'RESULT','ゆうき@開発',changed))
+        try:
+            self.assertTrue(self.collector.cycle())
+            agent=self.collector.state['agents'][4]
+            self.assertEqual(agent['status'],'done')
+            self.assertEqual(agent['caseId'],'1')
+            self.assertEqual([task['id'] for task in agent['tasks']],['1','2','3','7','8'])
+            self.assertEqual(sum(task['status'] == 'done' for task in agent['tasks']),3)
+        finally:
+            with sqlite3.connect(self.db) as db: db.execute('DELETE FROM case_events'); db.execute('DELETE FROM cases')
+
+    def test_done_priority_uses_fractional_timestamp_at_boundary(self):
+        from unittest.mock import patch
+        now = datetime(2026,11,10,12,0,0,700000,tzinfo=timezone.utc)
+        with sqlite3.connect(self.db) as db:
+            db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(1,'架空完了','Done','closed','担当',None,None,'2026-11-10T11:30:00.800Z'))
+            db.execute('INSERT INTO case_events VALUES (?,?,?,?,?)',(1,1,'RESULT','ゆうき@開発','2026-11-10T11:30:00.800Z'))
+        try:
+            with patch('server.collector.now_utc', return_value=now):
+                self.assertTrue(self.collector.cycle())
+            agent=self.collector.state['agents'][4]
+            self.assertEqual(agent['status'],'done')
+            self.assertEqual(agent['tasks'][0]['updatedAt'],'2026-11-10T11:30:00Z')
+        finally:
+            with sqlite3.connect(self.db) as db: db.execute('DELETE FROM case_events'); db.execute('DELETE FROM cases')
