@@ -51,9 +51,10 @@
   };
   UI.fresh = function (data) {
     var usage = $('counts').querySelector('.usage'), label = usageLabel(data); if (usage && usage.textContent !== label) usage.textContent = label;
-    if (!data || !data.office || !data.office.updatedAt) { $('stamp').classList.remove('stale'); $('stamp').textContent = '状態を取得できませんでした'; return; }
+    if (!data || !data.office || !data.office.updatedAt) { $('stamp').classList.remove('stale'); document.body.classList.remove('top-warning'); $('stamp').textContent = '状態を取得できませんでした'; return; }
     var age = Math.max(0, Math.floor((Date.now() - Date.parse(data.office.updatedAt)) / 1000));
     var warn = Object.entries(data.office.sources || {}).filter(function (p) { return !p[1].ok; }).map(function (p) { return p[0] === 'ledger' ? '台帳の取得に失敗' : 'プラットフォームの取得に失敗'; });
+    document.body.classList.toggle('top-warning', !!(PO.app && PO.app.connectionError) || warn.length > 0);
     var stale = age > (data.office.staleAfterSec || 180); $('stamp').classList.toggle('stale', stale);
     var updated = new Date(data.office.updatedAt).toLocaleTimeString('ja-JP', {timeZone:'Asia/Tokyo', hour:'2-digit', minute:'2-digit'});
     $('stamp').textContent = (PO.app && PO.app.connectionError ? '接続できません · ' : '') + (stale ? 'データが古い（最終更新 ' + updated + '）' : '更新 ' + Math.floor(age / 60) + '分前') + (warn.length ? ' · ' + warn.join(' · ') : '');

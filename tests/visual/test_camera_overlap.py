@@ -47,13 +47,13 @@ class Handler(SimpleHTTPRequestHandler):
 
 MEASURE = r'''() => {
   const rect = e => { const r=e.getBoundingClientRect(); return {x:r.x,y:r.y,width:r.width,height:r.height,right:r.right,bottom:r.bottom}; };
-  const hit = e => {const r=e.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2, h=document.elementFromPoint(x,y); return {x,y,tag:h?.tagName||null,id:h?.id||null,className:typeof h?.className==='string'?h.className:null,inside:!!h&&(e===h||e.contains(h))};};
+  const hit = e => {const r=e.getBoundingClientRect(), x=r.x+r.width/2, y=r.y+r.height/2, h=document.elementFromPoint(x,y); return {x,y,tag:h?.tagName||null,id:h?.id||null,className:typeof h?.className==='string'?h.className:null,self:e===h,inside:!!h&&(e===h||e.contains(h))};};
   const area=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.x,b.x))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y));
   const camera=document.querySelector('.camera'), cr=rect(camera);
   const targets=[document.querySelector('#stamp'),...document.querySelectorAll('#counts .chip')];
   const rows=targets.map((e,i)=>({name:i===0?'stamp':`chip-${i-1}`,text:e.textContent,rect:rect(e),intersection:area(cr,rect(e)),hit:hit(e)}));
   const buttons=[...camera.querySelectorAll('button')].map(e=>({text:e.textContent,rect:rect(e),hit:hit(e),visible:!!(e.offsetWidth&&e.offsetHeight)&&getComputedStyle(e).visibility==='visible'}));
-  return {camera:cr,targets:rows,buttons,top:rect(document.querySelector('#top')),nav:rect(document.querySelector('nav')),navIntersection:area(cr,rect(document.querySelector('nav'))),stampColor:getComputedStyle(targets[0]).color,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth};
+  return {camera:cr,targets:rows,buttons,top:rect(document.querySelector('#top')),nav:rect(document.querySelector('nav')),navIntersection:area(cr,rect(document.querySelector('nav'))),stampColor:getComputedStyle(targets[0]).color,stampScrollWidth:targets[0].scrollWidth,stampClientWidth:targets[0].clientWidth,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth};
 }'''
 
 
@@ -88,19 +88,30 @@ def main():
                 page.goto(origin + '/', wait_until='load')
                 page.wait_for_selector('.camera button')
                 page.wait_for_function("document.querySelectorAll('#counts .chip').length >= 7")
-                for stale in (False, True):
-                    page.evaluate('''stale => {const app=VisualOffice.app; app.data.office.updatedAt=new Date(Date.now()-(stale?600000:0)).toISOString(); VisualOffice.ui.fresh(app.data);}''', stale)
+                states = ('normal', 'stale', 'connection', 'sources') if width >= 1101 else ('normal', 'stale')
+                for state in states:
+                    expected = page.evaluate('''state => {
+                      const app=VisualOffice.app, stale=state !== 'normal';
+                      app.data.office.updatedAt=new Date(Date.now()-(stale?600000:0)).toISOString();
+                      app.connectionError=state === 'connection' || state === 'sources';
+                      app.data.office.sources=state === 'sources' ? {platform:{ok:false},ledger:{ok:false}} : {};
+                      VisualOffice.ui.fresh(app.data);
+                      const time=new Date(app.data.office.updatedAt).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
+                      return (app.connectionError?'接続できません · ':'')+(stale?'データが古い（最終更新 '+time+'）':'更新 0分前')+(state === 'sources'?' · プラットフォームの取得に失敗 · 台帳の取得に失敗':'');
+                    }''', state)
                     page.wait_for_timeout(100)
                     result = page.evaluate(MEASURE)
-                    result.update(width=width, height=height, stale=stale)
+                    result.update(width=width, height=height, state=state, expected=expected)
                     if args.screenshots:
-                        page.screenshot(path=str(target / f'{width}x{height}-{"stale" if stale else "normal"}.png'))
+                        page.screenshot(path=str(target / f'{width}x{height}-{state}.png'))
                     failures = []
-                    if len(result['buttons']) != 5 or any(not b['visible'] or not b['hit']['inside'] for b in result['buttons']): failures.append('camera buttons')
+                    if len(result['buttons']) != 5 or any(not b['visible'] or not b['hit']['self'] for b in result['buttons']): failures.append('camera buttons')
                     if any(t['intersection'] > 0 or not t['hit']['inside'] for t in result['targets']): failures.append('target overlap or center hit')
                     if result['navIntersection'] > 0: failures.append('navigation overlap')
                     if result['scrollWidth'] > result['clientWidth']: failures.append('horizontal scroll')
-                    if stale and result['stampColor'] != 'rgb(196, 82, 28)': failures.append('stale color')
+                    if state != 'normal' and result['stampColor'] != 'rgb(196, 82, 28)': failures.append('stale color')
+                    if width >= 1101 and (result['stampScrollWidth'] > result['stampClientWidth'] or result['targets'][0]['text'] != expected or result['targets'][0]['hit']['id'] != 'stamp'): failures.append('stamp text or visibility')
+                    if width == 1440 and state in ('normal', 'stale') and not 52 <= result['top']['height'] <= 54: failures.append('desktop top height')
                     result['failures'] = failures
                     results.append(result)
             browser.close()
