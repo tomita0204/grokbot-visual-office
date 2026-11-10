@@ -28,3 +28,5 @@
 - `tests/unit/`、`tests/evidence/`: 差し戻し項目の構造検査と合成 DOM による履歴更新の回帰検査、検証記録を追加した。画面実測は含まない。
 
 - `src/ui.js`、`tests/unit/test_chat_diff.js`: 定期取得では保持済みの最新履歴より新しいメッセージだけを追加し、新着がない場合の DOM とスクロール位置を維持するよう修正した。
+
+- `styles.css`、`tests/unit/test_qa_regressions.py`: iPad・中間幅の上部バーをコンパクトにし、PC・iPad ではカメラプリセットを非表示にした。ボトムシートの条件は維持した。

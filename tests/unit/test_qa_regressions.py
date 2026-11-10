@@ -39,6 +39,23 @@ class QaRegressionTest(unittest.TestCase):
         self.assertIn('aria-label=', self.ui); self.assertIn('利用枠を取得できません', self.ui)
         self.assertIn('summary && summary.openApprovals', self.ui)
 
+    def test_tablet_top_bar_does_not_change_panel_or_camera_breakpoints(self):
+        compact = self.css.split('@media (max-width:1100px), (max-height:500px){', 1)[1].split('\n}', 1)[0]
+        self.assertIn('#top{display:grid;', compact)
+        self.assertIn('.chip-label{display:none}', compact)
+        self.assertIn('nav button{min-height:28px', compact)
+        self.assertNotIn('#panel{', compact)
+        self.assertNotIn('.camera{', compact)
+        self.assertNotIn('nav .zoom{display:none}', compact)
+        self.assertIn('id="b-fit"', self.html)
+        mobile = self.css.split('@media (max-width:720px), (max-height:500px){', 1)[1].split('\n}', 1)[0]
+        self.assertIn('#panel{top:auto;', mobile)
+        self.assertIn('.camera{position:fixed;top:auto;', mobile)
+        self.assertIn('nav .zoom{display:none}', mobile)
+        self.assertIn('@media (min-width:721px) and (min-height:501px){.camera{display:none}}', self.css)
+        self.assertNotIn('padding-right:290px', self.css)
+        self.assertRegex(self.css, r'#wrap\{[^}]*top:var\(--top-h,58px\)')
+
     def test_f3_measured_top_and_landscape(self):
         self.assertRegex(self.css, r'#wrap\{[^}]*top:var\(--top-h,58px\)')
         for value in ('ResizeObserver(sizeTop)', "'resize', sizeTop", "'orientationchange', sizeTop", 'app.engine.resize(true)'): self.assertIn(value, self.main)

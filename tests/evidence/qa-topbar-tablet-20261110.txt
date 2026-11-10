@@ -1,0 +1,12 @@
+案件1004 上部バー・iPad 幅の修正 開発時検証
+
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/unit -q: 21件、終了コード 0。コンパクト上部バーとボトムシートのメディア条件分離、PC・iPad のカメラ非表示、全体ボタンの保持、wrap の上端指定を構造検査。
+node tests/unit/test_chat_diff.js: 終了コード 0
+PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/integration -v: 23件、終了コード 0（送信はモック）
+OFFICE_CONTRACT_LIVE=1 PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s tests/contract -v: 3件、終了コード 0（GET・読み取り専用台帳）
+npm run check: 終了コード 0
+node tests/unit/test_i18n.js: 終了コード 0
+node tests/security/test_escaping.js: 終了コード 0
+git diff --check: 終了コード 0
+
+実画面・寸法・横スクロール・タップの確認は依頼側 Local VM で行う。実ボット送信、push、deploy、本番書き込みは行っていない。
