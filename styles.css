@@ -68,7 +68,7 @@ button{min-height:36px}
 #stamp.stale{color:#c4521c}
 .chip-icon{display:none}
 #panel.chat-open #p-head,#panel.chat-open #p-tabs,#panel.chat-open #p-body{display:none}
-@media (max-width:1100px), (max-height:500px){
+@media (max-width:1408px), (max-height:500px){
   #top{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:3px 5px;padding:4px 6px;padding-top:max(4px,env(safe-area-inset-top));align-content:start}
   .brand{grid-column:1;grid-row:1} #stamp{grid-column:2;grid-row:1} nav{grid-column:3;grid-row:1} #counts{grid-column:1 / -1;grid-row:2}
   .brand{font-size:12px} #counts{gap:2px;flex-wrap:nowrap;align-items:center} .chip{padding:1px 3px;font-size:11px;min-height:24px}
@@ -88,6 +88,6 @@ button{min-height:36px}
 #chat-head,#chat-form,#chat-note,#chat>small,#chat-more{flex:none}
 
 @media (min-width:721px) and (min-height:501px){.camera{right:270px;flex-wrap:nowrap}}
-@media (min-width:721px) and (max-width:1100px) and (min-height:501px){.camera{top:36px;right:6px}.camera button{min-height:24px;padding:1px 4px;font-size:11px}#counts{padding-right:206px}}
+@media (min-width:721px) and (max-width:1408px) and (min-height:501px){.camera{top:36px;right:6px}.camera button{min-height:24px;padding:1px 4px;font-size:11px}#counts{padding-right:206px}}
 
 .c-working .chip-icon{color:#1d8a4f}.c-stuck .chip-icon{color:#c4521c}.c-idle .chip-icon{color:#2a6fb8}.c-offline .chip-icon{color:#6b778c}.c-done .chip-icon{color:#9a7a00}.approvals .chip-icon{color:#d32635}
