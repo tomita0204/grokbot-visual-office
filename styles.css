@@ -87,6 +87,7 @@ button{min-height:36px}
 
 #chat-head,#chat-form,#chat-note,#chat>small,#chat-more{flex:none}
 
-@media (min-width:721px) and (min-height:501px){.camera{display:none}}
+@media (min-width:721px) and (min-height:501px){.camera{right:270px;flex-wrap:nowrap}}
+@media (min-width:721px) and (max-width:1100px) and (min-height:501px){.camera{top:36px;right:6px}.camera button{min-height:24px;padding:1px 4px;font-size:11px}#counts{padding-right:206px}}
 
 .c-working .chip-icon{color:#1d8a4f}.c-stuck .chip-icon{color:#c4521c}.c-idle .chip-icon{color:#2a6fb8}.c-offline .chip-icon{color:#6b778c}.c-done .chip-icon{color:#9a7a00}.approvals .chip-icon{color:#d32635}

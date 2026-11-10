@@ -52,7 +52,9 @@ class QaRegressionTest(unittest.TestCase):
         self.assertIn('#panel{top:auto;', mobile)
         self.assertIn('.camera{position:fixed;top:auto;', mobile)
         self.assertIn('nav .zoom{display:none}', mobile)
-        self.assertIn('@media (min-width:721px) and (min-height:501px){.camera{display:none}}', self.css)
+        self.assertNotIn('@media (min-width:721px) and (min-height:501px){.camera{display:none}}', self.css)
+        self.assertIn('.camera{right:270px;flex-wrap:nowrap}', self.css)
+        self.assertIn('.camera{top:36px;right:6px}', self.css)
         self.assertNotIn('padding-right:290px', self.css)
         self.assertRegex(self.css, r'#wrap\{[^}]*top:var\(--top-h,58px\)')
 
