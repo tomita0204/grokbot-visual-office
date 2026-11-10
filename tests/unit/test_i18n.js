@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+global.window = {};
+global.localStorage = {setItem() {}};
+require('../../src/i18n.js');
+const i18n = window.VisualOffice.i18n;
+const missing = Object.keys(i18n.DICT.zh).filter((key) => !(key in i18n.DICT.ja));
+assert.deepEqual(missing, []);
+assert.equal(i18n.lang, 'ja');
+assert.equal(Object.keys(i18n.DICT.ja).length, 68);
+assert.equal(i18n.t('title'), '坂道ワークス');
+process.stdout.write('日本語の68キーと既定言語を確認\n');

@@ -1,0 +1,12 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const vm = require('node:vm');
+const source = fs.readFileSync('src/ui.js', 'utf8');
+const line = source.split('\n').find((item) => item.trimStart().startsWith('var esc = '));
+assert.ok(line, '表示用エスケープ関数が必要');
+const escape = vm.runInNewContext('(function(){' + line + '; return esc;})()');
+assert.equal(escape('<img src=x onerror="x">&\'出力'), '&lt;img src=x onerror=&quot;x&quot;&gt;&amp;&#39;出力');
+assert.equal(escape('</a><script>alert(1)</script>'), '&lt;/a&gt;&lt;script&gt;alert(1)&lt;/script&gt;');
+assert.ok(source.includes('body.textContent = m.text'));
+process.stdout.write('XSS 文字列のエスケープと本文の textContent を確認\n');

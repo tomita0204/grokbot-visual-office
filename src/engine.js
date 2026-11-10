@@ -17,7 +17,10 @@
     this.cam = { x: 0, y: 0, P: 2 }; this.chars = {}; this.parts = []; this.sel = null; this.hover = null; this.meetingInfo = null;
     this.t0 = performance.now(); this.t = 0; this.particles = [];
     this._build(); this._bind(); this.resize(true);
-    var self = this; (function loop() { self._frame(); requestAnimationFrame(loop); })();
+    var self = this, frame = 0, last = 0;
+    function loop(now) { if (document.hidden) { frame = 0; return; } if (now - last >= 33) { self._frame(); last = now; } frame = requestAnimationFrame(loop); }
+    document.addEventListener('visibilitychange', function () { if (document.hidden) { if (frame) cancelAnimationFrame(frame); frame = 0; } else if (!frame) { self._last = performance.now(); frame = requestAnimationFrame(loop); } });
+    if (!document.hidden) frame = requestAnimationFrame(loop);
   }
   var E = Engine.prototype;
 
@@ -73,7 +76,7 @@
     var mi = 0, pi = 0, qi = 0;
     Object.values(this.chars).forEach(function (c) {
       var a = c.a, m;
-      c.hand = a.pending > 0 && a.status !== 'offline';
+      c.hand = a.pending > 0 && a.status === 'waiting_approval';
       if (c.home.boss) m = a.status === 'offline' ? 'boss_sleep' : 'boss';
       else if (a.status === 'offline') m = 'sleep';
       else if (a.status === 'stuck') m = 'stuck';
@@ -126,7 +129,7 @@
     var p = this.iso.toWorld(c.x, c.y), cols = this.th.fireworkColors, self = this;
     [0, 450, 900].forEach(function (delay, k) { setTimeout(function () {
       var cx = p.x + (k - 1) * 14, cy = p.y - 52 - k * 6;
-      for (var i = 0; i < 34; i++) { var a = i / 34 * Math.PI * 2, v = 40 + Math.random() * 30; self.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.3 + Math.random() * 0.5, age: 0, col: cols[(i + k) % cols.length] }); }
+      for (var i = 0; i < 16; i++) { var a = i / 16 * Math.PI * 2, v = 40 + Math.random() * 30; self.particles.push({ x: cx, y: cy, vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: 1.3 + Math.random() * 0.5, age: 0, col: cols[(i + k) % cols.length] }); }
     }, delay); });
   };
 
@@ -206,9 +209,9 @@
       var a = c.a, selected = self.sel && self.sel.id === c.id;
       var lines = [a.name + (c.hand ? '  ❗' + a.pending : '')];
       var task = a.currentTask && (c.mode === 'work' || c.mode === 'stuck' || c.mode === 'meet' || c.mode === 'boss') ? a.currentTask : '';
-      if (task && (showTask || selected)) { var ch = Array.from(task); lines.push((c.mode === 'stuck' ? '🌀 ' : '⌨ ') + (ch.length > 14 ? ch.slice(0, 14).join('') + '…' : task)); }
-      x.font = '600 ' + fs + 'px system-ui,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif';
-      var w1 = x.measureText(lines[0]).width; x.font = fs2 + 'px system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif'; var w2 = lines[1] ? x.measureText(lines[1]).width : 0;
+      if (task && (showTask || selected)) { var width = 0, short = '', truncated = false; Array.from(task).forEach(function (ch) { var n = ch.codePointAt(0), w = n <= 0x7f || (n >= 0xff61 && n <= 0xff9f) ? 1 : 2; if (width + w <= 14 && !truncated) { width += w; short += ch; } else truncated = true; }); lines.push((c.mode === 'stuck' ? '🌀 ' : '⌨ ') + short + (truncated ? '…' : ''));  }
+      x.font = '600 ' + fs + 'px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif';
+      var w1 = x.measureText(lines[0]).width; x.font = fs2 + 'px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif'; var w2 = lines[1] ? x.measureText(lines[1]).width : 0;
       var pad = 5 * dpr, w = Math.max(w1 + 10 * dpr, w2) + pad * 2, h = (lines.length > 1 ? 30 : 17) * dpr;
       var sx = Math.round((c.wx - cx) * P - w / 2), sy = Math.round((c.top - cy - (c.hand ? 16 : 3)) * P - h);
       var tries = 0, ov = function () { return placed.some(function (r) { return sx < r[0] + r[2] && sx + w > r[0] && sy < r[1] + r[3] && sy + h > r[1]; }); };
@@ -219,12 +222,12 @@
       x.globalAlpha = 0.95; x.fillStyle = selected ? '#fffaf0' : '#ffffff'; rr(x, sx, sy, w, h, 6 * dpr); x.fill();
       x.lineWidth = Math.max(1, dpr); x.strokeStyle = selected ? '#e2b24c' : c.hand ? '#ff8a92' : 'rgba(80,110,150,.35)'; x.stroke(); x.globalAlpha = 1;
       x.fillStyle = STATUS_COL[c.mode] || '#8aa'; x.beginPath(); x.arc(sx + pad + 3 * dpr, sy + 8.5 * dpr, 3.2 * dpr, 0, 7); x.fill();
-      x.font = '600 ' + fs + 'px system-ui,"PingFang SC","Noto Sans CJK SC","Microsoft YaHei",sans-serif'; x.fillStyle = '#25324a'; x.fillText(lines[0], sx + pad + 10 * dpr, sy + 9 * dpr);
-      if (lines[1]) { x.font = fs2 + 'px system-ui,"PingFang SC","Noto Sans CJK SC",sans-serif'; x.fillStyle = c.mode === 'stuck' ? '#c4521c' : '#3a6fb0'; x.fillText(lines[1], sx + pad, sy + 22 * dpr); }
+      x.font = '600 ' + fs + 'px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif'; x.fillStyle = '#25324a'; x.fillText(lines[0], sx + pad + 10 * dpr, sy + 9 * dpr);
+      if (lines[1]) { x.font = fs2 + 'px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif'; x.fillStyle = c.mode === 'stuck' ? '#c4521c' : '#3a6fb0'; x.fillText(lines[1], sx + pad, sy + 22 * dpr); }
     });
     var m = this.meetingInfo;
     if (m && this.tableAt) { var tp = this.iso.toWorld(this.tableAt.x + 1.5, this.tableAt.y + 1), txt = i18n.t('meetingOn', { p: m.name });
-      x.font = '600 ' + fs + 'px system-ui,"PingFang SC",sans-serif'; var tw = x.measureText(txt).width + 14 * dpr, tx = Math.round((tp.x - cx) * P - tw / 2), ty = Math.round((tp.y - cy - 60) * P);
+      x.font = '600 ' + fs + 'px "Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif'; var tw = x.measureText(txt).width + 14 * dpr, tx = Math.round((tp.x - cx) * P - tw / 2), ty = Math.round((tp.y - cy - 60) * P);
       if (!placed.some(function (r) { return tx < r[0] + r[2] && tx + tw > r[0] && ty < r[1] + r[3] && ty + 18 * dpr > r[1]; })) {
         x.fillStyle = 'rgba(247,242,255,.95)'; rr(x, tx, ty, tw, 18 * dpr, 9 * dpr); x.fill(); x.strokeStyle = '#c9b3f2'; x.stroke(); x.fillStyle = '#6a45b8'; x.fillText(txt, tx + 7 * dpr, ty + 9.5 * dpr); } }
   };
@@ -233,14 +236,14 @@
 
   /* ---------- camera ---------- */
   E.resize = function (fit) {
-    var r = this.cv.getBoundingClientRect(), dpr = this.dpr = Math.max(1, window.devicePixelRatio || 1);
+    var r = this.cv.getBoundingClientRect(), dpr = this.dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     this.cv.width = Math.round(r.width * dpr); this.cv.height = Math.round(r.height * dpr);
     if (fit || !this._fitDone) this.fit(); else this._resizeBuf();
   };
   E._resizeBuf = function () { this.buf.width = Math.ceil(this.cv.width / this.cam.P) + 1; this.buf.height = Math.ceil(this.cv.height / this.cam.P) + 1; this.bctx.imageSmoothingEnabled = false; };
   E.fit = function () {
     var dw = this.cv.width, dh = this.cv.height, cw = this.W - 30, ch = this.H - 40;
-    var fitP = Math.floor(Math.min(dw / cw, dh / ch)), minP = Math.max(1, Math.round(this.dpr * 0.9));
+    var fitP = Math.min(dw / this.W, dh / this.H), minP = 0.1;
     this.cam.P = Math.min(CFG.maxScale * this.dpr, Math.max(fitP, minP)); this._resizeBuf(); this._fitDone = true;
     var bw = dw / this.cam.P, bh = dh / this.cam.P, ctr = this.th._bossCenter || { x: this.W / 2, y: this.H / 2 };
     var fitsW = bw >= cw; this.cam.x = fitsW ? (this.W - bw) / 2 : ctr.x - bw / 2; this.cam.y = bh >= ch ? (this.H - bh) / 2 - 4 : ctr.y - bh / 2;
@@ -282,7 +285,7 @@
   E.hit = function (p) {
     var wx = this.cam.x + p[0] / this.cam.P, wy = this.cam.y + p[1] / this.cam.P, best = null;
     Object.values(this.chars).forEach(function (c) { if (c.wx == null) return;
-      if (wx >= c.wx - 9 && wx <= c.wx + 9 && wy >= c.top - 4 && wy <= c.wy + 2) { var dep = c.x + c.y; if (!best || dep > best.d) best = { d: dep, id: c.id }; } });
+      if (wx >= c.wx - 12 && wx <= c.wx + 12 && wy >= c.top - 4 && wy <= c.wy + 2) { var dep = c.x + c.y; if (!best || dep > best.d) best = { d: dep, id: c.id }; } });
     if (best) return { type: 'agent', id: best.id };
     var t = this.iso.toTile(wx, wy), tx = Math.floor(t.x), ty = Math.floor(t.y), key = [tx, ty] + '', self = this;
     // tall objects: also try the tile one step "behind" the pointer

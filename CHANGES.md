@@ -1,12 +1,16 @@
 # 変更履歴
 
-本リポジトリは Grokbot Visual Office（Apache-2.0）のコミット `8ec800f639c1af4a6502d803a1dbb59d8c0066b6` を基点とする。原著作権とライセンスは `NOTICE`、`LICENSE` を参照。
+本リポジトリは Grokbot Visual Office（Apache-2.0）のコミット `8ec800f639c1af4a6502d803a1dbb59d8c0066b6` を基点とする。原著作権とライセンスは `NOTICE`、`LICENSE` を参照する。
 
 ## 案件1004
 
 - `.gitignore`: 実行時データと一時検証ファイルを Git 管理対象外にした。
-- `docs/reference/`: AIVirtualOffice の `docs/reference/01-spec.md`〜`06-ui-base-comparison.md` を参照資料として原文のまま複写した。これらは承認済み design v1 の正本ではない。
-- `server/state.py`: 固定対応表、状態 JSON の一部検証、contentHash、原子的書き込みを追加した。状態契約の全項目の検証は未完了。
-- `server/ledger.py`: 読み取り専用接続による台帳の列限定取得を追加した。収集部との接続は未実装。
-- `tests/unit/`: 席の対応、ハッシュ、書き込み、台帳のフィクスチャによる基礎検証を追加した。
-- `tests/evidence/`: 実施した基礎検証の記録を追加した。
+- `docs/reference/`: AIVirtualOffice の `docs/reference/01-spec.md`〜`06-ui-base-comparison.md` を参照資料として原文のまま複写した。承認済み design v1 の正本ではない。
+- `server/state.py`: 8体の固定対応表、状態 JSON v2 の検証、contentHash と原子的書き込みを追加した。
+- `server/ledger.py`: `mode=ro` と `query_only` による列限定の台帳取得を追加した。実スキーマは小数秒付き。パースで秒精度と小数秒付きの両形式を許容し、状態 JSON への出力は秒精度に正規化する。不正形式は推測補正しない。
+- `server/collector.py`、`server/upstream.py`: 上流 GET と台帳からの状態収集、障害時の前回値保持、利用枠、承認一覧、定期更新を追加した。利用枠の月間枠は API に `available` がないため、使用率または残率がある場合に利用可能と扱う。リセット時刻の小数秒も秒精度に正規化する。
+- `server/http.py`、`server/main.py`、`server/config.py`、`config/office.json`: ループバック HTTP サーバー、限定されたチャット中継、CSRF・Origin・レート・サイズ・ID 検査、秘密を含まない設定を追加した。
+- `index.html`、`styles.css`、`src/i18n.js`、`src/main.js`、`src/ui.js`: 日本語表示、パネル、鮮度、利用枠と1対1チャットを追加した。承認操作とルーム送信の UI は設けない。
+- `src/engine.js`、`adapters/openmausbot.js`: 状態 v2 と既存エンジンの接続、カメラ、描画負荷の抑制、名札の日本語フォントを追加した。
+- `README.md`、`docs/operations/office.md`: 起動・設定・運用例・ヘルスチェック・ロールバックの案内を追加した。
+- `tests/unit/`、`tests/contract/`、`tests/integration/`、`tests/security/`、`tests/evidence/`: フィクスチャとモックによるテスト、読み取り専用 GET 契約確認と結果を追加した。

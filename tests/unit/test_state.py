@@ -22,6 +22,10 @@ class StateTest(unittest.TestCase):
         layout = json.loads((ROOT / 'layouts/default.json').read_text(encoding='utf-8'))
         self.assertEqual([(d['id'], d['seat']) for d in layout['zones']['desks'][:8]], [(1,[3,2]),(2,[3,4]),(3,[3,6]),(4,[3,8]),(5,[3,10]),(6,[7,2]),(7,[7,4]),(8,[7,6])])
         self.assertEqual([row[-1] for row in FIXED], list(range(1,9)))
+        self.assertEqual(layout['zones']['meeting']['table'], [17, 3.5])
+        self.assertEqual(layout['zones']['approval_queue'], [[13,8],[13,9],[14,8],[14,9],[13,11],[14,11]])
+        self.assertEqual([x['at'] for x in layout['zones']['idle_spots']], [[20,12],[19,9],[19,11],[20,15],[16,15],[18,15],[9,1],[10,1],[4,13],[16,10]])
+        self.assertEqual(layout['zones']['pods'], [[2,15],[4,15],[6,15],[8,15]])
 
     def test_hash_ignores_collection_times_but_not_content(self):
         state = fixture()

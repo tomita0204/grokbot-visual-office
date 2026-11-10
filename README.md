@@ -1,3 +1,5 @@
+> **案件1004 開発版**: OpenMausBot 向けの起動方法・設定・運用例は [日本語の運用手順](docs/operations/office.md) を参照してください。以下は土台プロジェクトの原文です。現在のオフィスは `python3 -m server.main` で起動し、状態収集と1対1チャットを同一サーバーで扱います。承認操作とルーム送信は実装しません。
+
 # Grokbot Visual Office · AI 像素办公室
 
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE) ![No build step](https://img.shields.io/badge/build-none-brightgreen.svg) ![Vanilla JS](https://img.shields.io/badge/vanilla-JS%20%2B%20canvas-f7df1e.svg)

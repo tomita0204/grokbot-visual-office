@@ -1,66 +1,74 @@
-/* Grokbot Visual Office boot: config -> layout -> data -> engine. Config sources (later wins):
- *   window.VISUAL_OFFICE_CONFIG = { data, adapter, refreshSec, lang, title, layout, theme, links:[{href,label}],
- *                                   replies (reply provider, see src/replies.js), onConfirm(agent, task, confirm) }
- *   URL query: ?data=URL&adapter=workbench|auto|none&lang=zh|en&refresh=60&demo=1 (scripted tour on the sample data, src/demo.js) */
+/* 状態を60秒ごとに取得し、内容の変更時だけ描画を更新する。 */
 (function (PO) {
-  var q = new URLSearchParams(location.search), base = window.VISUAL_OFFICE_CONFIG || {};
-  var cfg = Object.assign({ refreshSec: 60, adapter: 'auto', theme: 'default', layout: 'layouts/default.json' }, base);
-  if (q.get('data')) cfg.data = q.get('data');
-  if (q.get('adapter')) cfg.adapter = q.get('adapter') === 'none' ? null : q.get('adapter');
-  if (q.get('demo') && PO.demo) { cfg.demo = true; cfg.data = null; cfg.refreshSec = 3600; cfg.replies = { type: 'memory' }; }
-  if (q.get('refresh')) cfg.refreshSec = Math.max(10, +q.get('refresh') || 60);
-  var saved = null; try { saved = localStorage.getItem('gvo.lang'); } catch (e) {}
-  PO.i18n.set(q.get('lang') || saved || cfg.lang || 'zh');
-
+  PO.i18n.set('ja');
+  async function getJSON(path) { var r = await fetch(path, {cache:'no-store'}); if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); }
   async function boot() {
-    var layout = PO.data.readInline('po-layout');
-    if (!layout) layout = await PO.data.getJSON(cfg.layout);
-    var theme = PO.themes[cfg.theme] || PO.themes['default'];
+    var layout = await getJSON('/layouts/default.json'), theme = PO.themes.default;
     Object.keys(theme.css || {}).forEach(function (k) { document.documentElement.style.setProperty(k, theme.css[k]); });
-    var R = cfg.replies && (cfg.replies.type === 'http' || cfg.replies.type === 'memory') ? PO.replies[cfg.replies.type](cfg.replies) : cfg.replies || null;
-    var app = PO.app = { cfg: cfg, theme: theme, data: null, src: null, meeting: null, replies: R };
-    var busy = function () { try { return !!(R && R.busy && R.busy()); } catch (e) { return false; } };
-    /* answers changed (sent / synced): recount, re-pose the characters, redraw the panel unless the user is typing */
-    function reapply() {
-      if (!app.data) return; PO.data.applyReplies(app.data, R);
-      app.meeting = PO.data.meeting(app.data, Date.now()); app.engine.setData(app.data, app.meeting); PO.ui.renderTop(app.data, app.meeting, app.src);
-      if (PO.ui.state.sel && !busy()) PO.ui.renderPanel(); else app.dirty = true;
-    }
-    app.reapply = reapply;
-    if (R && R.onChange) R.onChange(reapply);
-    document.addEventListener('focusout', function () { setTimeout(function () { if (app.dirty && !busy()) { app.dirty = false; if (PO.ui.state.sel) PO.ui.renderPanel(); } }, 300); });
-    app.engine = new PO.Engine(document.getElementById('stage'), layout, theme, {
-      onSelect: function (h) { if (h) PO.ui.open(h); else PO.ui.close(); }
-    });
+    var app = PO.app = {data:{office:{},agents:[],rooms:[]},summary:null,meeting:null,hash:null,connectionError:false};
+    app.engine = new PO.Engine(document.getElementById('stage'), layout, theme, {onSelect:function (hit) { if (hit) PO.ui.open(hit); else PO.ui.close(); }});
     PO.ui.renderStatic();
-    async function refresh(manual) {
-      var r = await PO.data.load(cfg, app.src && app.src.source !== 'sample' ? app.src : null);
-      if (R && R.sync) { try { await R.sync(); } catch (e) {} }
-      app.src = r; app.data = PO.data.applyReplies(r.data, R); var now = Date.now();
-      app.meeting = PO.data.meeting(r.data, now);
-      app.engine.setData(r.data, app.meeting);
-      PO.ui.renderTop(r.data, app.meeting, r);
-      if (PO.ui.state.sel && !busy()) PO.ui.renderPanel(); else if (PO.ui.state.sel) app.dirty = true;
-      var fw = PO.data.fireworks(r.data, now); if (cfg.demo) fw = [];   // the demo fires its own, on cue
-      fw.slice(0, 4).forEach(function (f, i) {
-        setTimeout(function () { app.engine.celebrate(f.agent.id); PO.ui.toast(PO.i18n.t('firework', { a: f.agent.name, t: f.task.title || '' })); }, 900 + i * 1800);
-      });
-      if (r.error && manual) PO.ui.toast(PO.i18n.t('loadFail', { s: PO.i18n.t(r.source === 'sample' ? 'sample' : r.source === 'snapshot' ? 'snapshot' : 'live') }));
+    try { PO.ui.config = await getJSON('/api/office/config'); } catch (_) { PO.ui.config = {}; }
+    var running = false, lastRequest = 0;
+    async function refresh() {
+      if (running) return; running = true; lastRequest = Date.now();
+      try {
+        var results = await Promise.allSettled([getJSON('/state/agents.json'), getJSON('/api/office/summary')]);
+        function summaryContent(s) { if (!s) return ''; var ledger = s.sources && s.sources.ledger || {}; return JSON.stringify([s.openApprovals, s.approvals, ledger.ok, ledger.error]); }
+        var previousSummary = summaryContent(app.summary); if (results[1].status === 'fulfilled') app.summary = results[1].value; var summaryChanged = previousSummary !== summaryContent(app.summary);
+        if (results[0].status !== 'fulfilled') throw new Error('state');
+        app.connectionError = false; document.getElementById('stage').style.visibility = 'visible'; var raw = results[0].value, changed = !/^sha256:[0-9a-f]{64}$/.test(raw.office.contentHash || '') || raw.office.contentHash !== app.hash;
+        if (changed) {
+          app.hash = raw.office.contentHash; app.data = PO.data.normalise(PO.adapters.openmausbot(raw));
+          app.meeting = PO.data.meeting(app.data, Date.now()); app.engine.setData(app.data, app.meeting);
+          if (PO.ui.state.sel) PO.ui.renderPanel(false);
+          if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+            var seen = {}; try { seen = JSON.parse(localStorage.getItem('office.done') || '{}'); } catch (_) {}
+            if (!seen || typeof seen !== 'object' || Array.isArray(seen)) seen = {};
+            Object.keys(seen).forEach(function (key) { if (Date.now() - seen[key] > 7 * 86400000) delete seen[key]; });
+            app.data.agents.forEach(function (a) {
+              if (a.status !== 'done') return;
+              (a.tasks || []).filter(function (task) { var age = Date.now() - Date.parse(task.updatedAt); return task.status === 'done' && task.updatedAt && age >= 0 && age <= 1800000; }).forEach(function (task) {
+                var key = 'case:' + task.id + ':' + task.updatedAt;
+                if (seen[key]) return; seen[key] = Date.now(); app.engine.celebrate(a.id);
+              });
+            });
+            try { localStorage.setItem('office.done', JSON.stringify(seen)); } catch (_) {}
+          }
+        } else { app.data.office = raw.office; app.data.usage = raw.usage; if (summaryChanged && PO.ui.state.sel && PO.ui.state.tab === 'conf') PO.ui.renderPanel(false); }
+        PO.ui.renderTop(app.data, app.summary);
+      } catch (_) { app.connectionError = true; if (!app.hash) { document.getElementById('stage').style.visibility = 'hidden'; document.getElementById('stamp').textContent = '状態を取得できませんでした'; } else PO.ui.fresh(app.data); }
+      finally { running = false; }
     }
-    app.refresh = refresh;
-    await refresh();
-    setInterval(refresh, cfg.refreshSec * 1000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) refresh(); });
-    var B = function (id, f) { document.getElementById(id).onclick = f; };
-    B('b-team', function () { PO.ui.open({ type: 'team' }); app.engine.select(null); });
-    B('b-refresh', function () { refresh(true); });
-    B('b-fit', function () { app.engine.fit(); });
-    B('b-in', function () { var c = app.engine.cv; app.engine.zoomAt(1, c.width / 2, c.height / 2); });
-    B('b-out', function () { var c = app.engine.cv; app.engine.zoomAt(-1, c.width / 2, c.height / 2); });
-    B('b-lang', function () { PO.i18n.set(PO.i18n.lang === 'zh' ? 'en' : 'zh'); PO.ui.renderStatic(); PO.ui.renderTop(app.data, app.meeting, app.src); PO.ui.renderPanel(); });
+    app.refresh = refresh; await refresh(); setInterval(function () { if (!document.hidden && Date.now() - lastRequest >= 60000) refresh(); }, 5000);
+    setInterval(function () { PO.ui.fresh(app.data); }, 10000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && Date.now() - lastRequest >= 60000) refresh(); });
+    function bind(id, fn) { document.getElementById(id).onclick = fn; }
+    bind('b-team', function () { PO.ui.open({type:'team'}); app.engine.select(null); });
+    bind('b-refresh', refresh); bind('b-fit', function () { app.engine.fit(); });
+    bind('b-in', function () { var c = app.engine.cv; app.engine.zoomAt(1, c.width/2, c.height/2); });
+    bind('b-out', function () { var c = app.engine.cv; app.engine.zoomAt(-1, c.width/2, c.height/2); });
+    var camera = document.createElement('div'); camera.className = 'camera';
+    [['席',layout.zones.desks[3].seat], ['会議室',layout.zones.meeting.table], ['承認待ち',layout.zones.approval_queue[0]], ['休憩',layout.zones.idle_spots[0].at]].forEach(function (entry) {
+      var button = document.createElement('button'); button.textContent = entry[0]; button.onclick = function () {
+        var engine = app.engine, tile = entry[1];
+        if (entry[0] === '席' && PO.ui.state.sel && PO.ui.state.sel.type === 'agent') {
+          var character = engine.chars[PO.ui.state.sel.id]; if (character) tile = character.home.seat;
+        }
+        var pt = engine.iso.toWorld(tile[0] + 0.5, tile[1] + 0.5), targetP = engine.dpr;
+        var targetX = pt.x - engine.cv.width / targetP / 2, targetY = pt.y - engine.cv.height / targetP / 2;
+        var from = {x:engine.cam.x, y:engine.cam.y, p:engine.cam.P}, start = performance.now();
+        function move(now) {
+          var part = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (now - start) / 300);
+          engine.cam.P = from.p + (targetP - from.p) * part; engine.cam.x = from.x + (targetX - from.x) * part; engine.cam.y = from.y + (targetY - from.y) * part;
+          engine._resizeBuf(); engine._clamp(); if (part < 1 && !document.hidden) requestAnimationFrame(move);
+        }
+        requestAnimationFrame(move);
+      }; camera.append(button);
+    });
+    document.querySelector('#top nav').append(camera); var about = document.createElement('button'); about.textContent = 'i'; about.setAttribute('aria-label', 'このアプリについて'); about.onclick = function () { PO.ui.open({type:'about'}); }; document.querySelector('#top nav').append(about);
+    if (matchMedia('(max-width:720px)').matches) camera.querySelector('button').click();
     setTimeout(function () { document.getElementById('hint').classList.add('off'); }, 7000);
-    window.__visualOfficeReady = true;
-    if (cfg.demo) PO.demo.run(app, { loop: q.get('demo') === 'loop' });
   }
-  boot().catch(function (e) { console.error(e); document.getElementById('hint').textContent = 'Error: ' + e.message; });
+  boot().catch(function () { document.getElementById('hint').textContent = '画面を読み込めませんでした'; });
 })(window.VisualOffice = window.VisualOffice || {});

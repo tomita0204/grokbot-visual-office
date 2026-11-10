@@ -1,6 +1,17 @@
 /* i18n: zh (default) and en. Add a language by adding a key to DICT. */
 (function (PO) {
   var DICT = {
+    ja: {
+      title:'坂道ワークス', team:'全員', refresh:'更新', fit:'全体', lang:'日本語', live:'最新', sample:'取得できません', snapshot:'保存済み', updated:'更新',
+      now:'現在', done:'完了', confirm:'承認待ち', nothingNow:'現在の案件はありません', nothingDone:'完了した案件はありません', nothingConfirm:'承認待ちはありません', more:'さらに {n} 件',
+      st_working:'作業中', st_idle:'休憩中', st_stuck:'停止中', st_waiting_approval:'承認待ち', st_offline:'オフライン', st_done:'完了', st_meeting:'会議中', st_boss:'統括中',
+      ts_running:'進行中', ts_done:'完了', ts_queued:'着手待ち', ts_stuck:'停止中', ts_cancelled:'取消', ts_pending:'承認待ち', ts_answered:'回答済み',
+      answered:'回答済み', answeredN:'回答済み {n} 件', closedN:'完了案件の質問 {n} 件', rs_answered:'回答済み', rs_seen:'確認済み', rs_handled:'処理済み', rs_sending:'送信中', rs_failed:'送信失敗',
+      answer:'回答', replyPh:'入力', send:'送信', sentOk:'送信済み', agree:'同意', started:'開始', last:'更新', finished:'完了', subtasks:'作業', lastActive:'最終活動',
+      emptyDesk:'席 {n} · 空席', emptyDeskTip:'この席は空いています', desk:'席 {n}', bossDesk:'中央席', human:'メンバー', ai:'AI',
+      meetingOn:'会議中 · {p}', firework:'🎉 {a} が「{t}」を完了', loadFail:'状態を取得できませんでした', agents:'{n} 人', teamSub:'進行中 {r} · 承認待ち {c}', progress:'進捗',
+      c_working:'作業中', c_meeting:'会議中', c_waiting:'承認待ち', c_stuck:'停止中', c_idle:'休憩中', c_offline:'オフライン', hint:'ドラッグで移動 · タップで詳細'
+    },
     zh: {
       title: 'AI 像素办公室', team: '全队', refresh: '刷新', fit: '适配', lang: 'EN',
       live: '实时数据', sample: '示例数据', snapshot: '内置快照', updated: '数据更新',
@@ -40,7 +51,7 @@
       hint: 'Drag to pan · wheel/pinch to zoom · tap a character or desk'
     }
   };
-  var lang = 'zh';
+  var lang = 'ja';
   PO.i18n = {
     DICT: DICT,
     set: function (l) { if (DICT[l]) { lang = l; try { localStorage.setItem('gvo.lang', l); } catch (e) {} } },
