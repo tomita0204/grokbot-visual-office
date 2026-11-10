@@ -40,7 +40,7 @@ class QaRegressionTest(unittest.TestCase):
         self.assertIn('summary && summary.openApprovals', self.ui)
 
     def test_tablet_top_bar_does_not_change_panel_or_camera_breakpoints(self):
-        compact = self.css.split('@media (max-width:1408px), (max-height:500px){', 1)[1].split('\n}', 1)[0]
+        compact = self.css.split('@media (max-width:1424px), (max-height:500px){', 1)[1].split('\n}', 1)[0]
         self.assertIn('#top{display:grid;', compact)
         self.assertIn('.chip-label{display:none}', compact)
         self.assertIn('nav button{min-height:28px', compact)
@@ -55,7 +55,7 @@ class QaRegressionTest(unittest.TestCase):
         self.assertNotIn('@media (min-width:721px) and (min-height:501px){.camera{display:none}}', self.css)
         self.assertIn('.camera{right:270px;flex-wrap:nowrap}', self.css)
         self.assertIn('.camera{top:36px;right:6px}', self.css)
-        self.assertIn('@media (min-width:721px) and (max-width:1408px) and (min-height:501px)', self.css)
+        self.assertIn('@media (min-width:721px) and (max-width:1424px) and (min-height:501px)', self.css)
         self.assertNotIn('padding-right:290px', self.css)
         self.assertRegex(self.css, r'#wrap\{[^}]*top:var\(--top-h,58px\)')
 

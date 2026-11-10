@@ -13,7 +13,7 @@ from datetime import datetime, timezone
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 
 ROOT = Path(__file__).resolve().parents[2]
-SIZES = [(1101, 768), (1152, 864), (1200, 800), (1280, 800), (1366, 768), (1400, 900), (1408, 900), (1409, 900), (390, 844), (844, 390), (1024, 768), (820, 1180), (1440, 900)]
+SIZES = [(1101, 768), (1152, 864), (1200, 800), (1280, 800), (1366, 768), (1400, 900), (1424, 900), (1425, 900), (390, 844), (844, 390), (1024, 768), (820, 1180), (1440, 900)]
 
 
 class Handler(SimpleHTTPRequestHandler):
