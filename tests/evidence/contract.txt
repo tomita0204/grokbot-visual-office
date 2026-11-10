@@ -1,0 +1,12 @@
+実行コマンド: OFFICE_CONTRACT_LIVE=1 python3 -m unittest discover -s tests/contract -v
+
+test_bots_without_messages (test_get_contract.GetContractTest.test_bots_without_messages) ... ok
+test_collect_in_memory_without_real_state_write (test_get_contract.GetContractTest.test_collect_in_memory_without_real_state_write) ... ok
+test_usage_shapes (test_get_contract.GetContractTest.test_usage_shapes) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 1.807s
+
+OK
+
+終了コード: 0

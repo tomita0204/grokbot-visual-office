@@ -1,0 +1,5 @@
+実行コマンド: node tests/security/test_escaping.js
+
+XSS 文字列のエスケープと本文の textContent を確認
+
+終了コード: 0

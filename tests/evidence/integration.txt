@@ -1,0 +1,31 @@
+実行コマンド: python3 -m unittest discover -s tests/integration -v
+
+test_allowed_history_and_rejection (test_office.OfficeTest.test_allowed_history_and_rejection) ... ok
+test_approval_and_ledger_failure_keeps_data (test_office.OfficeTest.test_approval_and_ledger_failure_keeps_data) ... ok
+test_both_sources_fail_preserves_existing_data (test_office.OfficeTest.test_both_sources_fail_preserves_existing_data) ... ok
+test_collection_and_state_http (test_office.OfficeTest.test_collection_and_state_http) ... ok
+test_command_line_process_serves_mock_state (test_office.OfficeTest.test_command_line_process_serves_mock_state) ... ok
+test_csrf_origin_and_mock_send (test_office.OfficeTest.test_csrf_origin_and_mock_send) ... ok
+test_done_result_and_backlog_state_mapping (test_office.OfficeTest.test_done_result_and_backlog_state_mapping) ... ok
+test_fractional_times_from_ledger (test_office.OfficeTest.test_fractional_times_from_ledger) ... ok
+test_initial_platform_failure_does_not_create_state (test_office.OfficeTest.test_initial_platform_failure_does_not_create_state) ... WARNING:root:collection cycle=1 platform=failed ledger=ok state=unavailable
+ok
+test_invalid_state_does_not_replace_last_file (test_office.OfficeTest.test_invalid_state_does_not_replace_last_file) ... WARNING:root:schema_invalid_or_write_failed
+ok
+test_invalid_timestamp_not_used_for_deadline_or_stuck (test_office.OfficeTest.test_invalid_timestamp_not_used_for_deadline_or_stuck) ... ok
+test_logs_exclude_message_and_query (test_office.OfficeTest.test_logs_exclude_message_and_query) ... ok
+test_missing_twice_then_return (test_office.OfficeTest.test_missing_twice_then_return) ... ok
+test_platform_failure_keeps_status_but_refreshes_ledger (test_office.OfficeTest.test_platform_failure_keeps_status_but_refreshes_ledger) ... ok
+test_platform_failure_retains_previous_status (test_office.OfficeTest.test_platform_failure_retains_previous_status) ... ok
+test_priority_outside_five_keeps_last_valid_file (test_office.OfficeTest.test_priority_outside_five_keeps_last_valid_file) ... WARNING:root:schema_invalid:priority_case_outside_limit
+ok
+test_security_headers_and_invalid_queries (test_office.OfficeTest.test_security_headers_and_invalid_queries) ... ok
+test_size_bot_thread_and_rate_limits (test_office.OfficeTest.test_size_bot_thread_and_rate_limits) ... ok
+test_usage_failure_retains_numbers_marks_old (test_office.OfficeTest.test_usage_failure_retains_numbers_marks_old) ... ok
+
+----------------------------------------------------------------------
+Ran 19 tests in 3.363s
+
+OK
+
+終了コード: 0

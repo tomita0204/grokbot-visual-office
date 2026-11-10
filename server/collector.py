@@ -221,6 +221,17 @@ class Collector:
                     if done_seen > 3: continue
                 selected.append(c)
                 if len(selected) == 5: break
+            # 上限と優先状態を同時に満たせない場合、古い状態を誤って新しい状態として出さない。
+            def important(c):
+                if c['status'] == 'Blocked': return 0
+                if any(a['case_id'] == c['id'] for a in led['approvals']): return 1
+                changed = parse_ledger_time(c['updated_at'])
+                if c['status'] == 'Done' and changed and 0 <= (now - changed).total_seconds() <= 1800: return 2
+                return 3
+            highest = min((important(c) for c in cases), default=3)
+            if highest < 3 and not any(important(c) == highest for c in selected):
+                logging.warning('schema_invalid:priority_case_outside_limit')
+                return False
             tasks = [make_task(c, led['approvals'], latest.get(c['id'], {}), now, bot) for c in selected]
             if self.ledger is None and old: tasks = copy.deepcopy(old.get('tasks', []))
             agent['tasks'] = tasks

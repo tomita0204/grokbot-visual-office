@@ -1,0 +1,9 @@
+実行コマンド: npm run check && node tests/unit/test_i18n.js
+
+
+> grokbot-visual-office@0.2.0 check
+> for f in src/*.js adapters/*.js themes/*.js; do node --check $f || exit 1; done
+
+日本語の68キーと既定言語を確認
+
+終了コード: 0

@@ -332,3 +332,19 @@ class OfficeTest(unittest.TestCase):
             proc.terminate()
             try: proc.wait(timeout=5)
             except subprocess.TimeoutExpired: proc.kill(); proc.wait(timeout=5)
+
+    def test_priority_outside_five_keeps_last_valid_file(self):
+        from datetime import timedelta
+        self.assertTrue(self.collector.cycle())
+        before=self.collector.path.read_bytes()
+        now=datetime.now(timezone.utc)
+        with sqlite3.connect(self.db) as db:
+            for case_id in range(1,7):
+                changed=(now-timedelta(minutes=case_id)).strftime('%Y-%m-%dT%H:%M:%SZ')
+                status='Blocked' if case_id == 6 else 'InProgress'
+                db.execute('INSERT INTO cases VALUES (?,?,?,?,?,?,?,?)',(case_id,'架空案件',status,'development','担当',None,None,changed))
+        try:
+            self.assertFalse(self.collector.cycle())
+            self.assertEqual(self.collector.path.read_bytes(),before)
+        finally:
+            with sqlite3.connect(self.db) as db: db.execute('DELETE FROM cases')
