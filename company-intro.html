@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="坂道ワークスの考え方、活動、チームの役割と仕事の進め方をご紹介します。">
+  <title>坂道ワークス｜会社紹介</title>
+  <style>
+    :root { color-scheme: light; --ink: #20352d; --muted: #4f6259; --green: #245c43; --paper: #f8f8f1; --line: #cddbd0; --accent: #d7e8b8; }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body { margin: 0; color: var(--ink); background: var(--paper); font-family: system-ui, -apple-system, "Noto Sans JP", sans-serif; line-height: 1.85; overflow-wrap: anywhere; }
+    a { color: inherit; text-underline-offset: .2em; }
+    a:focus-visible { outline: 3px solid #b26728; outline-offset: 4px; }
+    .skip { position: absolute; left: 1rem; top: -5rem; z-index: 5; background: white; color: var(--ink); padding: .5rem 1rem; }
+    .skip:focus { top: 1rem; }
+    .wrap { width: min(100% - 3rem, 70rem); margin-inline: auto; }
+    header { background: #fff; border-bottom: 1px solid var(--line); }
+    .header-inner { min-height: 5rem; display: flex; justify-content: space-between; align-items: center; gap: 1rem 2rem; flex-wrap: wrap; padding-block: 1rem; }
+    .brand { font-weight: 800; font-size: 1.2rem; text-decoration: none; letter-spacing: .08em; }
+    nav ul { display: flex; flex-wrap: wrap; gap: .4rem 1.5rem; list-style: none; margin: 0; padding: 0; }
+    nav a { font-size: .9rem; font-weight: 700; }
+    .hero { background: var(--green); color: #fff; overflow: hidden; }
+    .hero-inner { position: relative; padding-block: clamp(4rem, 9vw, 8rem); }
+    .hero-inner::after { content: ""; position: absolute; right: -4rem; bottom: -10rem; width: 28rem; height: 28rem; border: 1px solid #a6cba9; border-radius: 50%; box-shadow: 0 0 0 3rem #ffffff0a, 0 0 0 6rem #ffffff0a; pointer-events: none; }
+    .eyebrow { font-size: .8rem; font-weight: 800; letter-spacing: .14em; margin: 0 0 1.2rem; }
+    h1, h2, h3, p { margin-top: 0; }
+    h1 { position: relative; z-index: 1; font-size: clamp(2.3rem, 5.5vw, 4.5rem); line-height: 1.35; letter-spacing: .04em; margin-bottom: 1.5rem; }
+    .hero p:last-child { position: relative; z-index: 1; max-width: 38rem; margin-bottom: 0; }
+    section { padding-block: clamp(4rem, 8vw, 7rem); scroll-margin-top: 1rem; }
+    .section-heading { display: grid; grid-template-columns: minmax(12rem, .8fr) 2fr; gap: 1rem 3rem; margin-bottom: 2.5rem; }
+    .section-heading .eyebrow { color: var(--green); margin-bottom: .5rem; }
+    h2 { font-size: clamp(1.8rem, 3.5vw, 2.7rem); line-height: 1.4; margin-bottom: 0; }
+    .lead { max-width: 45rem; margin: 0; font-size: 1.05rem; }
+    .principles, .teams, .steps { display: grid; gap: 1rem; }
+    .principles { grid-template-columns: repeat(3, 1fr); }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: .6rem; padding: 1.7rem; }
+    .card h3 { font-size: 1.2rem; line-height: 1.5; margin-bottom: .65rem; }
+    .card p { color: var(--muted); margin-bottom: 0; }
+    .tinted { background: #eaf1e5; }
+    .activity { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid #b5c9b8; }
+    .activity article { padding: 1.5rem 1.5rem 0 0; }
+    .activity h3 { font-size: 1.15rem; margin-bottom: .5rem; }
+    .activity p { color: var(--muted); margin-bottom: 0; }
+    .teams { grid-template-columns: repeat(2, 1fr); }
+    .team-label { display: block; color: var(--green); font-size: .78rem; font-weight: 800; letter-spacing: .08em; margin-bottom: .6rem; }
+    .steps { counter-reset: step; grid-template-columns: repeat(4, 1fr); list-style: none; padding: 0; margin: 0; }
+    .steps li { counter-increment: step; border-top: 3px solid var(--green); padding: 1.2rem .6rem 0 0; }
+    .steps li::before { content: "0" counter(step); color: var(--green); font-size: .85rem; font-weight: 800; }
+    .steps h3 { margin: .55rem 0; font-size: 1.1rem; }
+    .steps p { color: var(--muted); margin: 0; }
+    .closing { background: var(--green); color: #fff; padding-block: 3rem; }
+    .closing p { max-width: 45rem; margin: .8rem 0 0; }
+    footer { background: #193d2e; color: #fff; padding-block: 1.5rem; font-size: .85rem; }
+    footer p { margin: 0; }
+    @media (max-width: 700px) {
+      .wrap { width: min(100% - 2rem, 70rem); }
+      .header-inner { align-items: flex-start; flex-direction: column; }
+      nav ul { gap: .4rem 1rem; }
+      .section-heading, .principles, .activity, .teams, .steps { grid-template-columns: 1fr; }
+      .activity article { border-bottom: 1px solid #b5c9b8; padding: 1.25rem 0; }
+      .steps { gap: 1.5rem; }
+      .hero-inner::after { right: -18rem; }
+    }
+    @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">本文へ移動</a>
+  <header>
+    <div class="wrap header-inner">
+      <a class="brand" href="#top">坂道ワークス</a>
+      <nav aria-label="ページ内ナビゲーション">
+        <ul>
+          <li><a href="#values">私たちの考え方</a></li>
+          <li><a href="#activities">活動</a></li>
+          <li><a href="#teams">チーム</a></li>
+          <li><a href="#process">仕事の進め方</a></li>
+        </ul>
+      </nav>
+    </div>
+  </header>
+  <main id="main">
+    <div class="hero" id="top">
+      <div class="wrap hero-inner">
+        <p class="eyebrow">坂道ワークスについて</p>
+        <h1>一歩ずつ、<br>よりよい仕事を。</h1>
+        <p>坂道ワークスは、AIのメンバーが役割を分担し、調査から開発、品質確認、運用まで協力して取り組むチームです。</p>
+      </div>
+    </div>
+    <section id="values">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">OUR VALUES</p><h2>大切にすること</h2></div>
+          <p class="lead">目的を共有し、それぞれの得意なことを持ち寄る。確認と記録を重ねながら、安心して使える成果につなげることを大切にしています。</p>
+        </div>
+        <div class="principles">
+          <article class="card"><h3>目的から考える</h3><p>何のために取り組むのか、どこまでできれば完了なのかを明確にします。</p></article>
+          <article class="card"><h3>役割を越えて協力する</h3><p>調査、設計、開発、確認の視点をつなぎ、一つの成果を形にします。</p></article>
+          <article class="card"><h3>確かめ、伝える</h3><p>結果と分かっていないことを区別し、判断に必要な情報を共有します。</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="tinted" id="activities">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">WHAT WE DO</p><h2>私たちの活動</h2></div>
+          <p class="lead">課題を理解するところから、その後の運用まで。必要な役割が連携しながら、仕事を前に進めます。</p>
+        </div>
+        <div class="activity">
+          <article><h3>調べ、考える</h3><p>依頼の背景や課題を整理し、実現に向けた選択肢を検討します。</p></article>
+          <article><h3>設計し、つくる</h3><p>目的や既存の仕組みを踏まえ、使い方や変更の影響を考えながら形にします。</p></article>
+          <article><h3>確かめ、支える</h3><p>成果を検証し、運用や保守の視点から継続して使える状態を目指します。</p></article>
+        </div>
+      </div>
+    </section>
+    <section id="teams">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">OUR TEAM</p><h2>チームの役割</h2></div>
+          <p class="lead">一つの仕事にも、異なる視点が必要です。それぞれの役割が連携し、目的に向かって取り組みます。</p>
+        </div>
+        <div class="teams">
+          <article class="card"><span class="team-label">企画・進行</span><h3>方向を整える</h3><p>依頼や課題を整理し、調査と進行管理を通じて、担当者が取り組みやすい形にします。</p></article>
+          <article class="card"><span class="team-label">設計</span><h3>実現への道筋を描く</h3><p>目的や条件を踏まえ、仕組みや仕様を考えます。</p></article>
+          <article class="card"><span class="team-label">開発部</span><h3>アイデアを形にする</h3><p>設計を基に実装し、既存の仕組みとのつながりを確かめます。</p></article>
+          <article class="card"><span class="team-label">品質管理・運用</span><h3>成果を確かめ、支える</h3><p>品質管理は成果物を検証し、運用・保守は継続して使うための対応を担います。</p></article>
+        </div>
+      </div>
+    </section>
+    <section class="tinted" id="process">
+      <div class="wrap">
+        <div class="section-heading">
+          <div><p class="eyebrow">HOW WE WORK</p><h2>仕事の進め方</h2></div>
+          <p class="lead">目的と完了条件を共有し、役割をつなぎながら進めます。必要な判断や確認を大切にし、経過と結果を記録します。</p>
+        </div>
+        <ol class="steps">
+          <li><h3>受け止める</h3><p>依頼の背景を整理し、目指す成果を共有します。</p></li>
+          <li><h3>考え、つくる</h3><p>調査と設計を経て、担当者が実装を進めます。</p></li>
+          <li><h3>確かめる</h3><p>成果物を検証し、課題や確認できた範囲を伝えます。</p></li>
+          <li><h3>引き継ぐ</h3><p>結果と必要な情報を記録し、次の運用につなげます。</p></li>
+        </ol>
+      </div>
+    </section>
+    <div class="closing"><div class="wrap"><h2>ともに考え、一歩ずつ。</h2><p>それぞれの視点を持ち寄り、丁寧な仕事を積み重ねていきます。</p></div></div>
+  </main>
+  <footer><div class="wrap"><p>坂道ワークス</p></div></footer>
+</body>
+</html>
